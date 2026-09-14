@@ -1,0 +1,457 @@
+/* ============================================================
+   BâtiSwift — Administration
+   PALETTE INVERSÉE
+   🟠 Or / cuivre = PRINCIPAL
+   🟣 Violet = SECONDAIRE
+   Compatible avec la structure actuelle du dashboard
+   ============================================================ */
+
+/* ---------- PALETTE ADMIN ---------- */
+
+:root {
+  --admin-or: #C99A4C;
+  --admin-or-light: #E8C978;
+  --admin-or-dark: #9A6D2F;
+
+  --admin-violet: #24132E;
+  --admin-violet-dark: #1A0F23;
+  --admin-violet-soft: #5A356B;
+  --admin-violet-light: #7B568D;
+
+  --admin-or-rgb: 201,154,76;
+  --admin-violet-rgb: 36,19,46;
+}
+
+
+/* ---------- FOND GLOBAL ---------- */
+
+body.admin-body {
+  background:
+    radial-gradient(
+      circle at 15% 0%,
+      rgba(var(--admin-or-rgb), .055),
+      transparent 30%
+    ),
+    var(--beige);
+}
+
+
+/* ============================================================
+   SIDEBAR
+   🟣 Violet = fond secondaire
+   🟠 Or = accent
+   ============================================================ */
+
+.admin-sidebar {
+  background:
+    linear-gradient(
+      180deg,
+      var(--anthracite2) 0%,
+      var(--admin-violet) 62%,
+      var(--admin-violet-dark) 100%
+    );
+
+  box-shadow:
+    8px 0 30px rgba(var(--admin-violet-rgb), .16);
+}
+
+
+/* ---------- LOGO ---------- */
+
+.admin-brand {
+  border-bottom-color: rgba(var(--admin-or-rgb), .20);
+}
+
+.admin-brand-mark {
+  border-color: rgba(var(--admin-or-rgb), .70);
+  color: var(--admin-or-light);
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(var(--admin-or-rgb), .16),
+      rgba(var(--admin-or-rgb), .04)
+    );
+
+  box-shadow:
+    0 0 18px rgba(var(--admin-or-rgb), .08);
+}
+
+
+/* ============================================================
+   NAVIGATION
+   🟠 Or = élément actif
+   ============================================================ */
+
+.admin-nav a {
+  color: rgba(255,255,255,.72);
+}
+
+.admin-nav a:hover,
+.admin-nav a.active {
+  color: #fff;
+
+  background:
+    linear-gradient(
+      90deg,
+      var(--admin-or),
+      var(--admin-or-dark)
+    );
+
+  box-shadow:
+    0 7px 22px rgba(var(--admin-or-rgb), .24);
+}
+
+.admin-nav a:hover .nav-icon,
+.admin-nav a.active .nav-icon {
+  color: #fff;
+}
+
+
+/* ---------- STATUT SESSION ---------- */
+
+.secure-status {
+  border-color: rgba(var(--admin-or-rgb), .16);
+}
+
+.secure-status strong {
+  color: var(--admin-or-light);
+}
+
+
+/* ============================================================
+   TOPBAR
+   🟠 Or = accent
+   ============================================================ */
+
+.admin-eyebrow {
+  color: var(--admin-or-dark);
+}
+
+.admin-card-link {
+  color: var(--admin-or-dark);
+}
+
+.admin-card-link:hover {
+  color: var(--admin-or);
+}
+
+
+/* ============================================================
+   STATISTIQUES
+   ============================================================ */
+
+.admin-stat::after {
+  background: rgba(var(--admin-or-rgb), .10);
+}
+
+.stat-icon {
+  color: var(--admin-or-dark);
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(var(--admin-or-rgb), .18),
+      rgba(var(--admin-or-rgb), .07)
+    );
+
+  border: 1px solid rgba(var(--admin-or-rgb), .12);
+}
+
+
+/* ============================================================
+   CARTES
+   ============================================================ */
+
+.admin-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.admin-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 2px;
+
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      var(--admin-or),
+      transparent
+    );
+
+  opacity: .30;
+}
+
+.admin-card-title .gold {
+  color: var(--admin-or-dark);
+}
+
+
+/* ============================================================
+   GRAPHIQUE DES VENTES
+   🟠 Or = couleur principale
+   ============================================================ */
+
+.bar {
+  background:
+    linear-gradient(
+      180deg,
+      var(--admin-or-light),
+      var(--admin-or)
+    );
+
+  box-shadow:
+    0 3px 12px rgba(var(--admin-or-rgb), .25);
+}
+
+
+/* ============================================================
+   INTÉGRATIONS
+   ============================================================ */
+
+.integration-item {
+  transition:
+    border-color var(--transition),
+    transform var(--transition),
+    box-shadow var(--transition);
+}
+
+.integration-item:hover {
+  border-color: rgba(var(--admin-or-rgb), .28);
+
+  box-shadow:
+    0 8px 25px rgba(var(--admin-violet-rgb), .06);
+
+  transform: translateY(-1px);
+}
+
+.integration-icon {
+  background:
+    rgba(var(--admin-or-rgb), .12);
+
+  color: var(--admin-or-dark);
+
+  border: 1px solid rgba(var(--admin-or-rgb), .10);
+}
+
+
+/* ============================================================
+   MINI MÉTRIQUES
+   ============================================================ */
+
+.mini-metric {
+  transition:
+    border-color var(--transition),
+    background var(--transition);
+}
+
+.mini-metric:hover {
+  border-color: rgba(var(--admin-or-rgb), .25);
+  background: rgba(255,255,255,.62);
+}
+
+
+/* ============================================================
+   TABLEAUX
+   ============================================================ */
+
+.admin-table tbody tr:hover td {
+  background:
+    rgba(var(--admin-or-rgb), .055);
+}
+
+.badge-admin.gold {
+  background:
+    rgba(var(--admin-or-rgb), .15);
+
+  color:
+    var(--admin-or-dark);
+}
+
+
+/* ============================================================
+   LOGIN ADMIN
+   ============================================================ */
+
+.admin-overlay {
+  background:
+    rgba(var(--admin-violet-rgb), .70);
+}
+
+.admin-login {
+  border-color:
+    rgba(var(--admin-or-rgb), .38);
+
+  box-shadow:
+    0 30px 90px rgba(var(--admin-violet-rgb), .38);
+}
+
+.admin-login-mark {
+  background:
+    rgba(var(--admin-or-rgb), .13);
+
+  color:
+    var(--admin-or-dark);
+
+  border:
+    1px solid rgba(var(--admin-or-rgb), .12);
+}
+
+.admin-login input:focus {
+  border-color:
+    var(--admin-or);
+
+  box-shadow:
+    0 0 0 3px rgba(var(--admin-or-rgb), .13);
+}
+
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+
+.admin-footer {
+  border-top-color:
+    var(--beige-dark);
+}
+
+
+/* ============================================================
+   BOUTONS
+   🟠 OR = PRINCIPAL
+   ============================================================ */
+
+.admin-body .btn-gold {
+  background:
+    linear-gradient(
+      135deg,
+      var(--admin-or-light),
+      var(--admin-or)
+    );
+
+  color:
+    #241C12;
+
+  border-color:
+    transparent;
+
+  box-shadow:
+    0 8px 22px rgba(var(--admin-or-rgb), .20);
+}
+
+.admin-body .btn-gold:hover {
+  background:
+    linear-gradient(
+      135deg,
+      #F0D58A,
+      var(--admin-or)
+    );
+
+  transform:
+    translateY(-1px);
+
+  box-shadow:
+    0 11px 28px rgba(var(--admin-or-rgb), .27);
+}
+
+
+/* ============================================================
+   BOUTON SECONDAIRE
+   🟣 Violet = secondaire
+   ============================================================ */
+
+.admin-body .btn-secondary {
+  background:
+    var(--admin-violet);
+
+  border-color:
+    rgba(255,255,255,.16);
+
+  color:
+    #fff;
+}
+
+.admin-body .btn-secondary:hover {
+  background:
+    var(--admin-violet-soft);
+
+  border-color:
+    rgba(var(--admin-or-rgb), .35);
+}
+
+
+/* ============================================================
+   ÉTATS / BADGES
+   ============================================================ */
+
+.badge.badge-gold {
+  background:
+    rgba(var(--admin-or-rgb), .14);
+
+  color:
+    var(--admin-or-dark);
+
+  border-color:
+    rgba(var(--admin-or-rgb), .18);
+}
+
+
+/* ============================================================
+   ANALYTICS
+   ============================================================ */
+
+#analytics > .admin-card-head .gold {
+  color:
+    var(--admin-or);
+}
+
+
+/* ============================================================
+   POINTS D'ACTIVITÉ
+   ============================================================ */
+
+#activity-list span:first-child {
+  background:
+    var(--admin-or) !important;
+
+  box-shadow:
+    0 0 0 4px rgba(var(--admin-or-rgb), .10) !important;
+}
+
+
+/* ============================================================
+   MOBILE
+   ============================================================ */
+
+@media (max-width: 860px) {
+
+  .admin-sidebar {
+    background:
+      linear-gradient(
+        135deg,
+        var(--admin-violet),
+        var(--admin-violet-dark)
+      );
+  }
+
+}
+
+
+/* ============================================================
+   ACCESSIBILITÉ / FOCUS
+   ============================================================ */
+
+.admin-body button:focus-visible,
+.admin-body a:focus-visible,
+.admin-body input:focus-visible {
+  outline:
+    2px solid var(--admin-or);
+
+  outline-offset:
+    3px;
+}
