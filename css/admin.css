@@ -1,31 +1,31 @@
 /* ============================================================
    BÂTISWIFT — DASHBOARD ADMINISTRATION
-   Design moderne · Violet profond + Or cuivré
+   Design moderne · Noir graphite + Or BâtiSwift
    Compatible avec la structure HTML existante
    ============================================================ */
 
 /* ---------- PALETTE ADMIN ---------- */
 :root {
-  --admin-or:          #C99A4C;
-  --admin-or-light:    #E8C978;
-  --admin-or-dark:     #9A6D2F;
-  --admin-or-soft:     rgba(201,154,76,.12);
-  --admin-or-glow:     rgba(201,154,76,.28);
+  --admin-or:          #D4AF37;
+  --admin-or-light:    #F1D675;
+  --admin-or-dark:     #A98522;
+  --admin-or-soft:     rgba(212,175,55,.12);
+  --admin-or-glow:     rgba(212,175,55,.28);
 
-  --admin-violet:      #24132E;
-  --admin-violet-dark: #1A0F23;
-  --admin-violet-soft: #3A1F4A;
+  --admin-violet:      #111418;
+  --admin-violet-dark: #090B0E;
+  --admin-violet-soft: #1D2228;
   --admin-violet-line: rgba(255,255,255,.08);
 
-  --admin-or-rgb:      201,154,76;
-  --admin-violet-rgb:  36,19,46;
+  --admin-or-rgb:      212,175,55;
+  --admin-violet-rgb:  9,11,14;
 
   --admin-radius:      16px;
   --admin-radius-lg:   22px;
   --admin-ease:        cubic-bezier(.4,0,.2,1);
-  --admin-shadow-sm:   0 4px 16px rgba(26,15,35,.06);
-  --admin-shadow-md:   0 10px 34px rgba(26,15,35,.10);
-  --admin-shadow-lg:   0 24px 60px rgba(26,15,35,.18);
+  --admin-shadow-sm:   0 4px 16px rgba(0,0,0,.24);
+  --admin-shadow-md:   0 10px 34px rgba(0,0,0,.30);
+  --admin-shadow-lg:   0 24px 60px rgba(0,0,0,.40);
 }
 
 /* ---------- FOND GLOBAL ---------- */
@@ -33,8 +33,8 @@ body.admin-body {
   background:
     radial-gradient(1200px 500px at 12% -5%, rgba(var(--admin-or-rgb), .06), transparent 60%),
     radial-gradient(900px 400px at 100% 0%, rgba(var(--admin-violet-rgb), .05), transparent 55%),
-    var(--beige);
-  color: var(--anthracite);
+    #0B0E12;
+  color: #F4F2EB;
   min-height: 100vh;
 }
 
@@ -101,7 +101,7 @@ body.admin-body {
 }
 
 .admin-brand small {
-  color: rgba(255,255,255,.55);
+  color: rgba(255,255,255,.10);
   font-size: .72rem;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -141,7 +141,7 @@ body.admin-body {
 }
 
 .admin-nav a.active {
-  color: #241C12;
+  color: #17130A;
   background:
     linear-gradient(135deg,
       var(--admin-or-light),
@@ -152,7 +152,7 @@ body.admin-body {
   font-weight: 600;
 }
 
-.admin-nav a.active .nav-icon { color: #241C12; }
+.admin-nav a.active .nav-icon { color: #17130A; }
 
 .admin-nav .nav-icon {
   width: 24px;
@@ -222,13 +222,13 @@ body.admin-body {
   font-family: var(--font-display);
   font-size: clamp(2rem, 3.4vw, 3.1rem);
   letter-spacing: -.5px;
-  color: var(--anthracite);
+  color: #F4F2EB;
   line-height: 1.1;
 }
 
 .admin-subtitle {
   margin-top: 8px;
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .93rem;
 }
 
@@ -240,13 +240,13 @@ body.admin-body {
 }
 
 .last-update {
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .72rem;
   line-height: 1.5;
   text-align: right;
 }
 .last-update strong {
-  color: var(--anthracite);
+  color: #F4F2EB;
   font-weight: 600;
   display: block;
   margin-top: 2px;
@@ -269,7 +269,7 @@ body.admin-body {
     linear-gradient(135deg,
       var(--admin-or-light),
       var(--admin-or));
-  color: #241C12;
+  color: #17130A;
   border: none;
   box-shadow:
     0 8px 22px rgba(var(--admin-or-rgb), .28),
@@ -307,15 +307,15 @@ body.admin-body {
   overflow: hidden;
   padding: 22px 22px 20px;
   border-radius: var(--admin-radius-lg);
-  border: 1px solid rgba(255,255,255,.55);
+  border: 1px solid rgba(255,255,255,.10);
   background:
     linear-gradient(160deg,
-      rgba(255,255,255,.82),
-      rgba(255,255,255,.62));
+      rgba(28,33,39,.96),
+      rgba(18,22,27,.94));
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow:
-    0 10px 30px rgba(26,15,35,.06),
+    0 10px 30px rgba(0,0,0,.24),
     inset 0 1px 0 rgba(255,255,255,.6);
   min-height: 148px;
   transition:
@@ -328,7 +328,7 @@ body.admin-body {
   transform: translateY(-4px);
   border-color: rgba(var(--admin-or-rgb), .35);
   box-shadow:
-    0 22px 50px rgba(26,15,35,.12),
+    0 22px 50px rgba(0,0,0,.34),
     0 0 0 1px rgba(var(--admin-or-rgb), .08);
 }
 
@@ -374,7 +374,7 @@ body.admin-body {
 }
 
 .stat-label {
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .74rem;
   font-weight: 600;
   letter-spacing: .04em;
@@ -387,13 +387,13 @@ body.admin-body {
   font-size: 2.5rem;
   font-weight: 700;
   letter-spacing: -.02em;
-  color: var(--anthracite);
+  color: #F4F2EB;
   line-height: 1;
 }
 
 .stat-note {
   margin-top: 8px;
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .7rem;
 }
 
@@ -413,15 +413,15 @@ body.admin-body {
   overflow: hidden;
   padding: 22px;
   border-radius: var(--admin-radius-lg);
-  border: 1px solid rgba(255,255,255,.55);
+  border: 1px solid rgba(255,255,255,.10);
   background:
     linear-gradient(160deg,
-      rgba(255,255,255,.78),
-      rgba(255,255,255,.58));
+      rgba(28,33,39,.96),
+      rgba(18,22,27,.94));
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow:
-    0 10px 30px rgba(26,15,35,.06),
+    0 10px 30px rgba(0,0,0,.24),
     inset 0 1px 0 rgba(255,255,255,.6);
   min-width: 0;
   transition:
@@ -444,7 +444,7 @@ body.admin-body {
 
 .admin-card:hover {
   border-color: rgba(var(--admin-or-rgb), .28);
-  box-shadow: 0 18px 46px rgba(26,15,35,.10);
+  box-shadow: 0 18px 46px rgba(0,0,0,.30);
 }
 
 .admin-card-head {
@@ -463,7 +463,7 @@ body.admin-body {
   font-size: 1.45rem;
   font-weight: 600;
   letter-spacing: -.2px;
-  color: var(--anthracite);
+  color: #F4F2EB;
 }
 
 .admin-card-title .gold {
@@ -502,12 +502,12 @@ body.admin-body {
   font-size: 2.4rem;
   font-weight: 700;
   letter-spacing: -.02em;
-  color: var(--anthracite);
+  color: #F4F2EB;
   line-height: 1;
 }
 
 .sales-caption {
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .72rem;
   margin-top: 5px;
 }
@@ -519,7 +519,7 @@ body.admin-body {
   gap: 12px;
   min-height: 140px;
   padding: 12px 4px 0;
-  border-bottom: 1px solid var(--beige-dark);
+  border-bottom: 1px solid rgba(255,255,255,.09);
 }
 
 .bar-day {
@@ -558,7 +558,7 @@ body.admin-body {
 }
 
 .bar-label {
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .64rem;
   font-weight: 600;
   letter-spacing: .04em;
@@ -567,7 +567,7 @@ body.admin-body {
 
 .sales-note {
   margin-top: 12px;
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .72rem;
 }
 
@@ -581,11 +581,11 @@ body.admin-body {
   align-items: center;
   gap: 13px;
   padding: 14px;
-  border: 1px solid var(--beige-dark);
+  border: 1px solid rgba(255,255,255,.09);
   background:
     linear-gradient(135deg,
-      rgba(255,255,255,.62),
-      rgba(255,255,255,.44));
+      rgba(27,32,38,.96),
+      rgba(17,21,26,.92));
   border-radius: 14px;
   margin-bottom: 10px;
   transition:
@@ -596,7 +596,7 @@ body.admin-body {
 
 .integration-item:hover {
   border-color: rgba(var(--admin-or-rgb), .35);
-  box-shadow: 0 10px 28px rgba(26,15,35,.08);
+  box-shadow: 0 10px 28px rgba(0,0,0,.28);
   transform: translateY(-2px);
 }
 
@@ -617,13 +617,13 @@ body.admin-body {
 
 .integration-item strong {
   display: block;
-  color: var(--anthracite);
+  color: #F4F2EB;
   font-size: .85rem;
 }
 
 .integration-item span {
   display: block;
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .7rem;
   margin-top: 2px;
 }
@@ -632,13 +632,13 @@ body.admin-body {
   margin-left: auto;
   width: 9px; height: 9px;
   border-radius: 50%;
-  background: var(--success);
+  background: #34D399;
   box-shadow: 0 0 0 4px rgba(16,185,129,.12);
   animation: pulse 2.4s ease-in-out infinite;
   flex-shrink: 0;
 }
 .status-dot.pending {
-  background: var(--warning);
+  background: #FBBF24;
   box-shadow: 0 0 0 4px rgba(245,158,11,.12);
   animation-duration: 3s;
 }
@@ -660,11 +660,11 @@ body.admin-body {
 .mini-metric {
   padding: 16px 14px;
   border-radius: 14px;
-  border: 1px solid var(--beige-dark);
+  border: 1px solid rgba(255,255,255,.09);
   background:
     linear-gradient(160deg,
-      rgba(255,255,255,.72),
-      rgba(255,255,255,.5));
+      rgba(27,32,38,.96),
+      rgba(17,21,26,.92));
   transition:
     transform .25s var(--admin-ease),
     border-color .25s var(--admin-ease),
@@ -674,7 +674,7 @@ body.admin-body {
 .mini-metric:hover {
   border-color: rgba(var(--admin-or-rgb), .3);
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(26,15,35,.07);
+  box-shadow: 0 10px 24px rgba(0,0,0,.26);
 }
 
 .mini-metric .value {
@@ -682,12 +682,12 @@ body.admin-body {
   font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: -.02em;
-  color: var(--anthracite);
+  color: #F4F2EB;
   line-height: 1;
 }
 
 .mini-metric .label {
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .68rem;
   font-weight: 600;
   letter-spacing: .04em;
@@ -700,7 +700,7 @@ body.admin-body {
    ============================================================ */
 .table-wrap {
   overflow: auto;
-  border: 1px solid var(--beige-dark);
+  border: 1px solid rgba(255,255,255,.09);
   border-radius: 14px;
   background:
     linear-gradient(160deg,
@@ -720,21 +720,21 @@ body.admin-body {
     linear-gradient(180deg,
       rgba(245,240,235,.95),
       rgba(245,240,235,.78));
-  color: var(--anthracite);
+  color: #F4F2EB;
   font-weight: 700;
   font-size: .72rem;
   letter-spacing: .05em;
   text-transform: uppercase;
   text-align: left;
   padding: 13px 14px;
-  border-bottom: 1px solid var(--beige-dark);
+  border-bottom: 1px solid rgba(255,255,255,.09);
   white-space: nowrap;
 }
 
 .admin-table td {
   padding: 12px 14px;
-  color: var(--gris);
-  border-bottom: 1px solid var(--beige-dark);
+  color: #9DA4AC;
+  border-bottom: 1px solid rgba(255,255,255,.09);
   white-space: nowrap;
 }
 
@@ -776,7 +776,7 @@ body.admin-body {
 .error-state {
   padding: 36px 24px;
   text-align: center;
-  color: var(--gris);
+  color: #9DA4AC;
   font-size: .85rem;
 }
 
@@ -798,8 +798,8 @@ body.admin-body {
 .admin-footer {
   margin-top: 30px;
   padding-top: 18px;
-  border-top: 1px solid var(--beige-dark);
-  color: var(--gris);
+  border-top: 1px solid rgba(255,255,255,.09);
+  color: #9DA4AC;
   font-size: .7rem;
   letter-spacing: .02em;
   display: flex;
@@ -839,8 +839,8 @@ body.admin-body {
   border: 1px solid rgba(var(--admin-or-rgb), .35);
   background:
     linear-gradient(160deg,
-      rgba(255,255,255,.98),
-      rgba(250,246,240,.98));
+      rgba(20,24,29,.98),
+      rgba(20,24,29,.98));
   box-shadow:
     0 40px 100px rgba(var(--admin-violet-rgb), .5),
     0 0 0 1px rgba(var(--admin-or-rgb), .12),
@@ -875,11 +875,11 @@ body.admin-body {
   font-family: var(--font-display);
   font-size: 2rem;
   letter-spacing: -.3px;
-  color: var(--anthracite);
+  color: #F4F2EB;
 }
 
 .admin-login p {
-  color: var(--gris);
+  color: #9DA4AC;
   line-height: 1.6;
   font-size: .85rem;
   margin: 8px 0 20px;
@@ -889,10 +889,10 @@ body.admin-body {
   width: 100%;
   padding: 14px 16px;
   border-radius: 12px;
-  border: 1.5px solid var(--gris-light);
-  background: var(--gris-ultra);
+  border: 1.5px solid rgba(255,255,255,.12);
+  background: #11151A;
   font-size: .9rem;
-  color: var(--anthracite);
+  color: #F4F2EB;
   outline: none;
   transition:
     border-color .25s var(--admin-ease),
@@ -902,12 +902,12 @@ body.admin-body {
 
 .admin-login input:focus {
   border-color: var(--admin-or);
-  background: #fff;
+  background: #171C22;
   box-shadow: 0 0 0 4px rgba(var(--admin-or-rgb), .14);
 }
 
 .admin-login .login-error {
-  color: var(--danger);
+  color: #F87171;
   font-size: .78rem;
   font-weight: 500;
   margin: 8px 0;
