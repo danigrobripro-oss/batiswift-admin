@@ -851,8 +851,8 @@
         if (!Array.isArray(leads) || !Array.isArray(artisans)) throw new Error('Format de données admin inattendu.');
         leadsCache = leads;
         artisansCache = artisans;
-        $('stat-artisans').textContent = Number(stats.total_artisans \vert{}\vert{} 0).toLocaleString('fr-FR');$('stat-leads-total').textContent = Number(stats.total_leads || 0).toLocaleString('fr-FR');
-        $('stat-leads-dispo').textContent = Number(stats.leads_disponibles \vert{}\vert{} 0).toLocaleString('fr-FR');$('stat-leads-vendus').textContent = Number(stats.leads_vendus || 0).toLocaleString('fr-FR');
+        $('stat-artisans').textContent = Number(stats.total_artisans || 0).toLocaleString('fr-FR');
+        $('stat-leads-dispo').textContent = Number(stats.leads_disponibles || 0).toLocaleString('fr-FR');
         renderLeads(); renderArtisans(); renderSales(stats); renderActivity();
         $('last-update').textContent = new Date().toLocaleString('fr-FR', { dateStyle:'short', timeStyle:'short' });
       } catch (error) {
