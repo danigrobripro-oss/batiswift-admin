@@ -83,9 +83,17 @@
       display: grid;
       place-items: center;
       color: var(--admin-gold-light);
-      font-size: 21px;
       background: linear-gradient(145deg, rgba(212,175,55,.16), rgba(212,175,55,.035));
       box-shadow: inset 0 0 18px rgba(212,175,55,.05);
+      overflow: hidden;
+      padding: 6px;
+    }
+
+    .admin-brand-mark svg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,.3));
     }
 
     .admin-brand strong {
@@ -567,7 +575,11 @@
   <div class="admin-shell">
     <aside class="admin-sidebar">
       <div class="admin-brand">
-        <div class="admin-brand-mark">⌂</div>
+        <div class="admin-brand-mark">
+          <svg viewBox="0 0 100 100" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+            <path d="M22.5 64.2C13.2 59.4 8.5 48.7 10.9 38.3C12.8 30.1 19.3 23.6 27.5 21.7C37.9 19.3 48.6 24 53.4 33.3L54.7 32.5C54.1 27.9 55.6 23.1 59.3 19.4L78.2 0.5C79.7 -1 82.2 -1 83.7 0.5C85.2 2 85.2 4.5 83.7 6.0L64.8 24.9C61.1 28.6 56.3 30.1 51.7 29.5L52.5 30.8C55.4 36.4 55.2 43.1 51.9 48.5C48.5 53.9 42.6 57.3 36.2 57.8C31.5 58.2 26.8 56.5 22.5 64.2ZM24.4 36.5C26.1 34.8 28.8 34.8 30.5 36.5C32.2 38.2 32.2 40.9 30.5 42.6C28.8 44.3 26.1 44.3 24.4 42.6C22.7 40.9 22.7 38.2 24.4 36.5Z"/>
+          </svg>
+        </div>
         <div>
           <strong>BâtiSwift</strong>
           <small>Administration</small>
@@ -777,8 +789,7 @@
     function renderSales(stats) {
       const total = Number(stats.total_leads || 0);
       const sold = Number(stats.leads_vendus || 0);
-      $('sales-total').textContent = sold.toLocaleString('fr-FR');
-      $('sales-rate').textContent = total ? `${Math.round((sold / total) * 100)}%` : '0%';
+      $('sales-total').textContent = sold.toLocaleString('fr-FR');$('sales-rate').textContent = total ? `${Math.round((sold / total) * 100)}%` : '0%';
 
       const labels = [];
       const counts = [];
@@ -823,10 +834,8 @@
         if (!Array.isArray(leads) || !Array.isArray(artisans)) throw new Error('Format de données admin inattendu.');
         leadsCache = leads;
         artisansCache = artisans;
-        $('stat-artisans').textContent = Number(stats.total_artisans || 0).toLocaleString('fr-FR');
-        $('stat-leads-total').textContent = Number(stats.total_leads || 0).toLocaleString('fr-FR');
-        $('stat-leads-dispo').textContent = Number(stats.leads_disponibles || 0).toLocaleString('fr-FR');
-        $('stat-leads-vendus').textContent = Number(stats.leads_vendus || 0).toLocaleString('fr-FR');
+        $('stat-artisans').textContent = Number(stats.total_artisans \vert{}\vert{} 0).toLocaleString('fr-FR');$('stat-leads-total').textContent = Number(stats.total_leads || 0).toLocaleString('fr-FR');
+        $('stat-leads-dispo').textContent = Number(stats.leads_disponibles \vert{}\vert{} 0).toLocaleString('fr-FR');$('stat-leads-vendus').textContent = Number(stats.leads_vendus || 0).toLocaleString('fr-FR');
         renderLeads(); renderArtisans(); renderSales(stats); renderActivity();
         $('last-update').textContent = new Date().toLocaleString('fr-FR', { dateStyle:'short', timeStyle:'short' });
       } catch (error) {
@@ -844,8 +853,7 @@
     }
 
     function showLogin(message='') {
-      $('admin-overlay').classList.add('open');
-      $('login-error').style.display = message ? 'block' : 'none';
+      $('admin-overlay').classList.add('open');$('login-error').style.display = message ? 'block' : 'none';
       $('login-error').textContent = message || 'Clé incorrecte ou serveur indisponible.';
       $('admin-secret-input').focus();
     }
@@ -855,8 +863,7 @@
       try {
         await adminFetch('/api/admin/stats');
         sessionStorage.setItem(SECRET_KEY, secret);
-        $('admin-overlay').classList.remove('open');
-        $('login-error').style.display = 'none';
+        $('admin-overlay').classList.remove('open');$('login-error').style.display = 'none';
         await loadDashboard();
         return true;
       } catch (e) {
@@ -871,13 +878,11 @@
       if (!secret) return;
       const ok = await validateSecret(secret);
       if (!ok) {
-        $('login-error').style.display = 'block';
-        $('login-error').textContent = 'ADMIN_SECRET incorrect ou backend inaccessible.';
+        $('login-error').style.display = 'block';$('login-error').textContent = 'ADMIN_SECRET incorrect ou backend inaccessible.';
       }
     });
 
-    $('refresh-btn').addEventListener('click', loadDashboard);
-    $('logout-btn').addEventListener('click', () => {
+    $('refresh-btn').addEventListener('click', loadDashboard);$('logout-btn').addEventListener('click', () => {
       sessionStorage.removeItem(SECRET_KEY);
       adminSecret = '';
       $('admin-secret-input').value = '';
