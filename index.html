@@ -222,6 +222,17 @@
     .integration-config input#ga4-id:focus { border-color:var(--or); box-shadow:0 0 0 3px rgba(201,154,76,.12); }
     .integration-config label { display:block; font-size:.68rem; color:var(--gris); margin-bottom:6px; }
     .integration-message { font-size:.68rem; color:var(--or); margin-top:8px; min-height:1em; }
+    .capacity-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+    @media (max-width: 900px) { .capacity-grid { grid-template-columns:1fr; } }
+    .capacity-item { padding:14px 15px; border:1px solid var(--beige-dark); background:rgba(255,255,255,.48); border-radius:14px; }
+    .capacity-item-head { display:flex; justify-content:space-between; align-items:baseline; font-size:.76rem; margin-bottom:9px; }
+    .capacity-item-head span:first-child { color:var(--gris); }
+    .capacity-item-head span:last-child { font-weight:700; color:var(--anthracite); }
+    .capacity-bar { height:8px; border-radius:5px; background:var(--gris-ultra); overflow:hidden; }
+    .capacity-bar-fill { height:100%; border-radius:5px; background:linear-gradient(90deg,var(--or),#e0b968); width:0%; transition:width .5s ease; }
+    .capacity-bar-fill.warn { background:linear-gradient(90deg,#e08a3c,#e0b968); }
+    .capacity-bar-fill.danger { background:linear-gradient(90deg,#d64545,#e0834c); }
+    .capacity-item-note { font-size:.66rem; color:var(--gris); margin-top:8px; line-height:1.5; }
     .integration-item { display:flex; align-items:center; gap:12px; padding:13px; border:1px solid var(--beige-dark); background:rgba(255,255,255,.48); border-radius:14px; margin-bottom:10px; }
     .integration-icon { width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(201,154,76,.12);color:var(--or); }
     .integration-item strong { display:block; font-size:.82rem; }
@@ -407,6 +418,32 @@
             <div class="integration-icon">DB</div>
             <div><strong>PostgreSQL</strong><span>Artisans et leads · opérationnel</span></div>
             <span class="status-dot"></span>
+          </div>
+        </article>
+      </section>
+
+      <section class="admin-row" id="capacity">
+        <article class="admin-card" style="grid-column:1/-1;">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title"><span class="gold">⛁</span> Capacité & Hébergement</h2>
+            <span class="admin-card-link" id="capacity-hint">Render</span>
+          </div>
+          <div class="capacity-grid" id="capacity-grid">
+            <div class="capacity-item">
+              <div class="capacity-item-head"><span>Artisans inscrits</span><span id="cap-artisans-value">—</span></div>
+              <div class="capacity-bar"><div class="capacity-bar-fill" id="cap-artisans-fill"></div></div>
+              <div class="capacity-item-note" id="cap-artisans-note">—</div>
+            </div>
+            <div class="capacity-item">
+              <div class="capacity-item-head"><span>Base de données PostgreSQL</span><span id="cap-db-value">—</span></div>
+              <div class="capacity-bar"><div class="capacity-bar-fill" id="cap-db-fill"></div></div>
+              <div class="capacity-item-note" id="cap-db-note">—</div>
+            </div>
+            <div class="capacity-item">
+              <div class="capacity-item-head"><span>Plan Render (service web)</span><span id="cap-render-value">—</span></div>
+              <div class="capacity-bar"><div class="capacity-bar-fill" id="cap-render-fill" style="width:0%;"></div></div>
+              <div class="capacity-item-note" id="cap-render-note">—</div>
+            </div>
           </div>
         </article>
       </section>
@@ -646,6 +683,67 @@
         </div>`).join('') || '<div class="empty-state">Aucune activité récente.</div>';
     }
 
+    function fillClass(percent) {
+      if (percent === null || percent === undefined) return '';
+      if (percent >= 90) return 'danger';
+      if (percent >= 70) return 'warn';
+      return '';
+    }
+
+    function renderCapacity(data) {
+      // Artisans
+      const art = data.artisans || {};
+      const artPct = art.percent ?? 0;
+      $('cap-artisans-value').textContent = `${(art.used ?? 0).toLocaleString('fr-FR')} / ${(art.limit ?? '—').toLocaleString?.('fr-FR') ?? art.limit}`;
+      $('cap-artisans-fill').style.width = `${Math.min(100, artPct)}%`;
+      $('cap-artisans-fill').className = `capacity-bar-fill ${fillClass(artPct)}`;
+      $('cap-artisans-note').textContent = artPct >= 90
+        ? 'Limite bientôt atteinte — pense à l\'augmenter (ARTISAN_LIMIT).'
+        : 'Limite définie par toi via la variable ARTISAN_LIMIT.';
+
+      // Base de données
+      const dbData = data.database || {};
+      if (dbData.available) {
+        const dbPct = dbData.percent ?? 0;
+        $('cap-db-value').textContent = `${dbData.used_mb} Mo / ${dbData.limit_mb} Mo`;
+        $('cap-db-fill').style.width = `${Math.min(100, dbPct)}%`;
+        $('cap-db-fill').className = `capacity-bar-fill ${fillClass(dbPct)}`;
+        $('cap-db-note').textContent = dbPct >= 90
+          ? 'Espace disque bientôt saturé — envisage un plan Render payant.'
+          : 'Taille réelle mesurée sur PostgreSQL (pg_database_size).';
+      } else {
+        $('cap-db-value').textContent = 'Non disponible';
+        $('cap-db-fill').style.width = '0%';
+        $('cap-db-note').textContent = 'Disponible uniquement en production (PostgreSQL), pas en local (SQLite).';
+      }
+
+      // Render
+      const render = data.render_service || {};
+      if (!render.configured) {
+        $('cap-render-value').textContent = 'Non connecté';
+        $('cap-render-note').textContent = 'Ajoute RENDER_API_KEY et RENDER_SERVICE_ID sur ton backend pour afficher le plan Render ici.';
+      } else if (render.error) {
+        $('cap-render-value').textContent = 'Erreur';
+        $('cap-render-note').textContent = render.error;
+      } else {
+        $('cap-render-value').textContent = render.plan || render.status || 'Connecté';
+        $('cap-render-note').textContent = 'Render ne fournit pas d\'heures de calcul consommées de façon fiable via son API publique — seul le plan/statut est affiché.';
+      }
+    }
+
+    async function loadCapacity() {
+      try {
+        const data = await adminFetch('/api/admin/capacity');
+        renderCapacity(data);
+      } catch (error) {
+        $('cap-artisans-value').textContent = '—';
+        $('cap-db-value').textContent = '—';
+        $('cap-render-value').textContent = '—';
+        $('cap-artisans-note').textContent = $('cap-db-note').textContent = $('cap-render-note').textContent =
+          'Endpoint /api/admin/capacity pas encore disponible sur le backend déployé.';
+      }
+    }
+
     async function loadDashboard() {
       $('refresh-btn').disabled = true;
       $('refresh-btn').classList.add('loading');
@@ -664,6 +762,7 @@
         $('stat-leads-vendus').textContent = Number(stats.leads_vendus || 0).toLocaleString('fr-FR');
         renderLeads(); renderArtisans(); renderSales(stats); renderActivity();
         $('last-update').textContent = new Date().toLocaleString('fr-FR', { dateStyle:'short', timeStyle:'short' });
+        loadCapacity();
       } catch (error) {
         console.error(error);
         if (/403|refus|incorrect/i.test(error.message)) {
