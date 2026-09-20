@@ -1,586 +1,34 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin — BâtiSwift</title>
-  <link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="/css/style.css">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin — BâtiSwift</title>
-    <link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="/css/style.css">
-  
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-  
-      gtag('config', 'G-XXXXXXXXXX');
-    </script>
-  
-    <style>
-
-    /* ============================================================
-       BâtiSwift — Administration
-       UI moderne : Dark / Gold
-       Structure et logique conservées — apparence uniquement.
-       ============================================================ */
-
-    :root {
-      --admin-bg: #090b0e;
-      --admin-bg-2: #0e1115;
-      --admin-surface: rgba(20, 24, 29, .88);
-      --admin-surface-2: rgba(25, 30, 36, .92);
-      --admin-border: rgba(212, 175, 55, .16);
-      --admin-border-soft: rgba(255,255,255,.075);
-      --admin-gold: #d4af37;
-      --admin-gold-light: #f1d675;
-      --admin-gold-dark: #a98522;
-      --admin-text: #f4f2eb;
-      --admin-muted: #9da4ac;
-      --admin-muted-2: #737b84;
-      --admin-success: #34d399;
-      --admin-danger: #f87171;
-      --admin-radius: 18px;
-      --admin-transition: 180ms ease;
-    }
-
-    html { scroll-behavior: smooth; }
-
-    body.admin-body {
-      background:
-        radial-gradient(circle at 75% 0%, rgba(212,175,55,.075), transparent 30%),
-        radial-gradient(circle at 15% 35%, rgba(255,255,255,.025), transparent 28%),
-        var(--admin-bg);
-      color: var(--admin-text);
-    }
-
-    .admin-shell {
-      min-height: 100vh;
-      display: grid;
-      grid-template-columns: 248px minmax(0, 1fr);
-      padding-top: 0;
-    }
-
-    .admin-sidebar {
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      overflow-y: auto;
-      background:
-        linear-gradient(180deg, #11151a 0%, #0b0e12 72%, #080a0d 100%);
-      color: var(--admin-text);
-      padding: 26px 16px 20px;
-      display: flex;
-      flex-direction: column;
-      z-index: 20;
-      border-right: 1px solid var(--admin-border-soft);
-      box-shadow: 14px 0 40px rgba(0,0,0,.24);
-    }
-
-    .admin-brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 6px 10px 24px;
-      border-bottom: 1px solid var(--admin-border);
-      margin-bottom: 22px;
-    }
-
-    .admin-brand-mark {
-      width: 42px;
-      height: 42px;
-      border: 1px solid rgba(212,175,55,.55);
-      border-radius: 13px;
-      display: grid;
-      place-items: center;
-      color: var(--admin-gold-light);
-      background: linear-gradient(145deg, rgba(212,175,55,.16), rgba(212,175,55,.035));
-      box-shadow: inset 0 0 18px rgba(212,175,55,.05);
-      overflow: hidden;
-      padding: 6px;
-    }
-
-    .admin-brand-mark svg {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      filter: drop-shadow(0 2px 4px rgba(0,0,0,.3));
-    }
-
-    .admin-brand strong {
-      display: block;
-      font-family: var(--font-display);
-      font-size: 1.55rem;
-      line-height: 1;
-      color: var(--admin-text);
-    }
-
-    .admin-brand small {
-      display: block;
-      margin-top: 4px;
-      color: var(--admin-muted-2);
-      font-size: .72rem;
-    }
-
-    .admin-nav { display: flex; flex-direction: column; gap: 6px; }
-
-    .admin-nav a {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 13px;
-      border-radius: 13px;
-      color: #aeb4bb;
-      font-size: .88rem;
-      border: 1px solid transparent;
-      transition: all var(--admin-transition);
-    }
-
-    .admin-nav a:hover {
-      color: var(--admin-text);
-      background: rgba(212,175,55,.07);
-      border-color: rgba(212,175,55,.10);
-      transform: translateX(2px);
-    }
-
-    .admin-nav a.active {
-      color: #17130a;
-      background: linear-gradient(135deg, var(--admin-gold-light), var(--admin-gold));
-      border-color: rgba(241,214,117,.45);
-      box-shadow: 0 8px 24px rgba(212,175,55,.17);
-    }
-
-    .admin-nav .nav-icon { width: 22px; text-align: center; font-size: 1.05rem; }
-
-    .admin-sidebar-bottom {
-      margin-top: auto;
-      padding-top: 18px;
-      border-top: 1px solid var(--admin-border-soft);
-    }
-
-    .secure-status {
-      padding: 12px;
-      border-radius: 14px;
-      background: rgba(255,255,255,.035);
-      border: 1px solid var(--admin-border);
-      margin-bottom: 12px;
-      font-size: .75rem;
-      color: var(--admin-muted);
-    }
-
-    .secure-status strong {
-      color: var(--admin-gold-light);
-      display: block;
-      margin-bottom: 2px;
-    }
-
-    .admin-main {
-      min-width: 0;
-      padding: 30px 34px 52px;
-    }
-
-    .admin-topbar {
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      gap:20px;
-      margin-bottom: 30px;
-    }
-
-    .admin-eyebrow {
-      color: var(--admin-gold);
-      font-size: .76rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .13em;
-      margin-bottom: 6px;
-    }
-
-    .admin-title {
-      margin:0;
-      font-size: clamp(2rem, 3.4vw, 3.1rem);
-      letter-spacing: -.025em;
-      color: var(--admin-text);
-    }
-
-    .admin-subtitle {
-      margin-top: 7px;
-      color: var(--admin-muted);
-      font-size: .92rem;
-    }
-
-    .admin-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-    .admin-actions .btn { font-size:.84rem; padding:10px 17px; }
-    .last-update { font-size:.72rem; color:var(--admin-muted); text-align:right; }
-
-    .admin-grid-stats {
-      display:grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap:16px;
-      margin-bottom:18px;
-    }
-
-    .admin-stat {
-      position:relative;
-      overflow:hidden;
-      background:
-        linear-gradient(145deg, rgba(28,33,39,.94), rgba(16,20,24,.94));
-      border:1px solid var(--admin-border);
-      border-radius:var(--admin-radius);
-      box-shadow: 0 16px 40px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.025);
-      padding:20px;
-      min-height:142px;
-      transition: transform var(--admin-transition), border-color var(--admin-transition), box-shadow var(--admin-transition);
-    }
-
-    .admin-stat:hover {
-      transform: translateY(-3px);
-      border-color: rgba(212,175,55,.30);
-      box-shadow: 0 20px 48px rgba(0,0,0,.27), 0 0 24px rgba(212,175,55,.045);
-    }
-
-    .admin-stat::after {
-      content:"";
-      position:absolute;
-      width:120px;
-      height:120px;
-      right:-50px;
-      bottom:-55px;
-      border-radius:50%;
-      background:rgba(212,175,55,.07);
-      pointer-events:none;
-    }
-
-    .stat-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-
-    .stat-icon {
-      width:38px;
-      height:38px;
-      border-radius:12px;
-      display:grid;
-      place-items:center;
-      color:var(--admin-gold-light);
-      background:rgba(212,175,55,.10);
-      border:1px solid rgba(212,175,55,.12);
-      font-size:1.05rem;
-    }
-
-    .stat-label { color:var(--admin-muted); font-size:.76rem; }
-    .stat-number {
-      margin-top:11px;
-      font-family:var(--font-display);
-      font-size:2.35rem;
-      font-weight:700;
-      color:var(--admin-text);
-      line-height:1;
-    }
-    .stat-note { margin-top:7px; font-size:.7rem; color:var(--admin-muted-2); }
-
-    .admin-row { display:grid; gap:18px; margin-bottom:18px; }
-    .admin-row.two { grid-template-columns: minmax(0,1.55fr) minmax(300px,.9fr); }
-    .admin-row.three { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr) minmax(240px,.8fr); }
-
-    .admin-card {
-      background:
-        linear-gradient(145deg, rgba(22,27,32,.91), rgba(14,18,22,.94));
-      border:1px solid var(--admin-border);
-      border-radius:var(--admin-radius);
-      box-shadow: 0 16px 40px rgba(0,0,0,.19), inset 0 1px 0 rgba(255,255,255,.025);
-      padding:20px;
-      min-width:0;
-      color:var(--admin-text);
-    }
-
-    .admin-card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
-
-    .admin-card-title {
-      display:flex;
-      align-items:center;
-      gap:9px;
-      font-family:var(--font-display);
-      font-size:1.42rem;
-      font-weight:600;
-      color:var(--admin-text);
-    }
-
-    .admin-card-title .gold { color:var(--admin-gold); }
-    .admin-card-link { color:var(--admin-gold-light); font-size:.74rem; font-weight:600; }
-
-    .sales-box { min-height:240px; display:flex; flex-direction:column; }
-    .sales-summary { display:flex; gap:24px; align-items:flex-end; margin-bottom:14px; }
-    .sales-total { font-family:var(--font-display); font-size:2.3rem; font-weight:700; color:var(--admin-text); }
-    .sales-caption { color:var(--admin-muted); font-size:.72rem; }
-
-    .bars {
-      flex:1;
-      display:flex;
-      align-items:flex-end;
-      gap:10px;
-      min-height:132px;
-      padding:8px 4px 0;
-      border-bottom:1px solid rgba(255,255,255,.08);
-    }
-
-    .bar-day { flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:6px; min-width:0; }
-
-    .bar {
-      width:min(24px,65%);
-      min-height:4px;
-      border-radius:8px 8px 2px 2px;
-      background:linear-gradient(180deg,var(--admin-gold-light),var(--admin-gold-dark));
-      box-shadow:0 4px 14px rgba(212,175,55,.18);
-    }
-
-    .bar-label { font-size:.62rem; color:var(--admin-muted-2); }
-    .sales-note { margin-top:9px; color:var(--admin-muted-2); font-size:.7rem; }
-
-    .integration { min-height:240px; }
-
-    .integration-item {
-      display:flex;
-      align-items:center;
-      gap:12px;
-      padding:13px;
-      border:1px solid rgba(255,255,255,.065);
-      background:rgba(255,255,255,.025);
-      border-radius:14px;
-      margin-bottom:10px;
-      transition: background var(--admin-transition), border-color var(--admin-transition);
-    }
-
-    .integration-item:hover {
-      background:rgba(212,175,55,.045);
-      border-color:rgba(212,175,55,.14);
-    }
-
-    .integration-icon {
-      width:36px;
-      height:36px;
-      border-radius:11px;
-      display:grid;
-      place-items:center;
-      background:rgba(212,175,55,.10);
-      border:1px solid rgba(212,175,55,.12);
-      color:var(--admin-gold-light);
-    }
-
-    .integration-item strong { display:block; font-size:.82rem; color:var(--admin-text); }
-    .integration-item span { display:block; color:var(--admin-muted-2); font-size:.68rem; margin-top:2px; }
-
-    .status-dot {
-      margin-left:auto;
-      width:8px;
-      height:8px;
-      border-radius:50%;
-      background:var(--admin-success);
-      box-shadow:0 0 0 4px rgba(52,211,153,.10);
-    }
-
-    .status-dot.pending {
-      background:var(--admin-gold);
-      box-shadow:0 0 0 4px rgba(212,175,55,.10);
-    }
-
-    .mini-metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-
-    .mini-metric {
-      padding:13px;
-      border-radius:14px;
-      background:rgba(255,255,255,.025);
-      border:1px solid rgba(255,255,255,.065);
-    }
-
-    .mini-metric .value { font-family:var(--font-display); font-size:1.65rem; font-weight:700; color:var(--admin-text); }
-    .mini-metric .label { color:var(--admin-muted-2); font-size:.66rem; }
-
-    .table-wrap {
-      overflow:auto;
-      border:1px solid rgba(255,255,255,.065);
-      border-radius:14px;
-      background:rgba(7,10,13,.35);
-    }
-
-    .admin-table { width:100%; min-width:650px; border-collapse:collapse; font-size:.76rem; }
-
-    .admin-table th {
-      background:rgba(212,175,55,.055);
-      color:var(--admin-gold-light);
-      font-weight:650;
-      text-align:left;
-      padding:11px 12px;
-      border-bottom:1px solid rgba(212,175,55,.13);
-      white-space:nowrap;
-    }
-
-    .admin-table td {
-      padding:10px 12px;
-      color:#b3bac1;
-      border-bottom:1px solid rgba(255,255,255,.055);
-      white-space:nowrap;
-    }
-
-    .admin-table tbody tr:last-child td { border-bottom:none; }
-
-    .admin-table tbody tr:hover td {
-      background:rgba(212,175,55,.035);
-      color:var(--admin-text);
-    }
-
-    .badge-admin {
-      display:inline-flex;
-      align-items:center;
-      padding:3px 9px;
-      border-radius:50px;
-      font-size:.65rem;
-      font-weight:600;
-    }
-
-    .badge-admin.success { background:rgba(52,211,153,.10); color:#6ee7b7; }
-    .badge-admin.gold { background:rgba(212,175,55,.11); color:var(--admin-gold-light); }
-    .badge-admin.danger { background:rgba(248,113,113,.10); color:#fca5a5; }
-
-    .empty-state, .error-state { padding:28px; text-align:center; color:var(--admin-muted); font-size:.82rem; }
-    .error-state { color:#fca5a5; }
-
-    .admin-footer {
-      margin-top:24px;
-      padding-top:16px;
-      border-top:1px solid rgba(255,255,255,.07);
-      display:flex;
-      justify-content:space-between;
-      gap:12px;
-      flex-wrap:wrap;
-      color:var(--admin-muted-2);
-      font-size:.68rem;
-    }
-
-    .admin-overlay {
-      position:fixed;
-      inset:0;
-      background:rgba(4,6,8,.78);
-      backdrop-filter:blur(12px);
-      z-index:1000;
-      display:none;
-      align-items:center;
-      justify-content:center;
-      padding:20px;
-    }
-
-    .admin-overlay.open { display:flex; }
-
-    .admin-login {
-      width:min(440px,100%);
-      background:
-        linear-gradient(145deg, rgba(25,30,35,.98), rgba(12,15,18,.99));
-      color:var(--admin-text);
-      border:1px solid rgba(212,175,55,.28);
-      border-radius:22px;
-      padding:34px;
-      box-shadow:0 30px 90px rgba(0,0,0,.55), 0 0 45px rgba(212,175,55,.06);
-    }
-
-    .admin-login-mark {
-      width:52px;
-      height:52px;
-      border-radius:15px;
-      display:grid;
-      place-items:center;
-      background:rgba(212,175,55,.10);
-      border:1px solid rgba(212,175,55,.15);
-      color:var(--admin-gold-light);
-      font-size:1.35rem;
-      margin-bottom:16px;
-    }
-
-    .admin-login h2 { font-size:2rem; color:var(--admin-text); }
-    .admin-login p { font-size:.83rem; color:var(--admin-muted); margin:8px 0 20px; }
-
-    .admin-login input {
-      width:100%;
-      padding:13px 15px;
-      border:1px solid rgba(255,255,255,.11);
-      border-radius:12px;
-      outline:none;
-      color:var(--admin-text);
-      background:#0b0f13;
-    }
-
-    .admin-login input::placeholder { color:#68717a; }
-
-    .admin-login input:focus {
-      border-color:var(--admin-gold);
-      box-shadow:0 0 0 3px rgba(212,175,55,.10);
-    }
-
-    .admin-login .login-error { display:none; color:var(--admin-danger); font-size:.76rem; margin:8px 0; }
-
-    /* Harmonisation des boutons existants sans toucher au HTML/JS */
-    .admin-body .btn.btn-gold {
-      color:#17130a;
-      background:linear-gradient(135deg,var(--admin-gold-light),var(--admin-gold));
-      border:1px solid rgba(241,214,117,.42);
-      box-shadow:0 7px 20px rgba(212,175,55,.15);
-      transition:transform var(--admin-transition), box-shadow var(--admin-transition), filter var(--admin-transition);
-    }
-
-    .admin-body .btn.btn-gold:hover {
-      transform:translateY(-1px);
-      filter:brightness(1.04);
-      box-shadow:0 10px 26px rgba(212,175,55,.22);
-    }
-
-    .admin-body .btn.btn-secondary {
-      background:rgba(255,255,255,.035);
-      color:var(--admin-text);
-      border:1px solid rgba(255,255,255,.11);
-    }
-
-    .loading { opacity:.55; }
-
-    @media (max-width: 1180px) {
-      .admin-shell { grid-template-columns:210px minmax(0,1fr); }
-      .admin-main { padding:24px; }
-      .admin-grid-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      .admin-row.three { grid-template-columns:1fr 1fr; }
-      .admin-row.three .admin-card:last-child { grid-column:1/-1; }
-    }
-
-    @media (max-width: 860px) {
-      .admin-shell { display:block; }
-      .admin-sidebar { position:relative; height:auto; padding:16px; }
-      .admin-brand { margin-bottom:12px; padding-bottom:14px; }
-      .admin-nav { flex-direction:row; flex-wrap:wrap; }
-      .admin-nav a { flex:1 1 140px; }
-      .admin-sidebar-bottom { margin-top:14px; }
-      .admin-row.two, .admin-row.three { grid-template-columns:1fr; }
-      .admin-row.three .admin-card:last-child { grid-column:auto; }
-      .admin-topbar { align-items:flex-start; flex-direction:column; }
-      .last-update { text-align:left; }
-    }
-
-    @media (max-width: 560px) {
-      .admin-main { padding:18px 14px 32px; }
-      .admin-grid-stats { grid-template-columns:1fr; }
-      .admin-card { padding:15px; }
-      .mini-metrics { grid-template-columns:1fr; }
-      .admin-actions { width:100%; }
-      .admin-actions .btn { flex:1; }
-      .admin-login { padding:25px 20px; }
-    }
-
-  </style>
-</head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BâtiSwift — Administration</title>
+<link rel="icon" href="/assets/favicon-v2.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+<script>
+window.dataLayer=window.dataLayer||[];
+function gtag(){dataLayer.push(arguments);}
+gtag('js',new Date());
+(function(){
+  const id=localStorage.getItem('batiswift_ga4_measurement_id')||'';
+  if(!/^G-[A-Z0-9]+$/i.test(id)) return;
+  const s=document.createElement('script');
+  s.async=true;
+  s.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);
+  document.head.appendChild(s);
+  gtag('config',id,{anonymize_ip:true});
+  window.BATISWIFT_GA4_ID=id;
+})();
+</script>
 <body class="admin-body">
 
   <div class="admin-overlay open" id="admin-overlay">
     <form class="admin-login" id="admin-login-form">
-      <div class="admin-login-mark">🔐</div>
+      <div class="admin-login-mark"><div class="admin-supplied-logo" aria-label="Logo BâtiSwift"><svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="100%" viewBox="0 0 693 701" enable-background="new 0 0 693 701" xml:space="preserve">
+<path fill="#2C1B37" opacity="1.000000" stroke="none" d="M197.411118,607.401733 C212.396896,592.946777 226.939560,578.531372 241.937256,564.606079 C252.557343,554.745361 257.019318,544.179810 252.177155,529.419556 C246.843155,513.159973 243.059418,496.348450 239.372726,479.607239 C236.948074,468.596893 231.344254,462.225922 220.107224,459.566742 C202.617844,455.427948 185.277237,450.551422 168.089844,445.282196 C155.777802,441.507599 146.115067,443.611481 136.959442,453.173431 C113.343811,477.837280 89.081017,501.881409 65.079285,526.175598 C59.803768,531.515442 57.464722,530.970398 55.285671,523.963318 C49.477322,505.285706 49.764767,486.200775 51.611031,467.051819 C53.162868,450.956512 57.599804,435.368958 65.058411,421.274323 C72.163803,407.847137 80.995354,395.085236 90.620293,383.298401 C104.585625,366.196259 122.318893,353.418549 142.694717,344.624268 C159.483582,337.378113 176.849335,332.276947 195.312317,332.064178 C209.307495,331.902893 223.307190,331.911224 237.302643,332.057709 C251.943924,332.210907 264.896942,327.742310 277.257690,319.890289 C295.903351,308.045929 311.302826,292.737457 326.243652,276.798981 C329.312256,273.525452 332.474762,270.339905 335.540710,267.063934 C344.406982,257.590271 353.176697,248.024811 362.139954,238.644135 C364.698120,235.966873 367.787140,233.796844 370.632721,231.394211 C371.165771,231.682999 371.698822,231.971786 372.231873,232.260559 C372.033051,234.013428 372.154633,235.879059 371.583740,237.500977 C367.663513,248.638947 363.502045,259.692200 359.602295,270.837128 C353.720154,287.647614 352.770294,305.356995 349.926086,322.753357 C346.420624,344.194458 345.772949,365.618500 348.199615,386.955444 C350.410797,406.397552 353.704224,425.874023 358.515900,444.828827 C367.480957,480.145233 366.305023,514.468933 354.538086,549.001282 C346.469757,572.679382 332.431549,591.836121 314.127594,607.961609 C298.277527,621.925293 279.987732,632.180969 259.783997,638.931763 C240.943924,645.226990 221.733109,649.246521 201.870972,647.741699 C191.841507,646.981812 181.878632,644.602600 172.048050,642.270874 C167.134705,641.105408 166.841751,638.919006 170.369507,635.227478 C179.223999,625.962097 188.222031,616.833923 197.411118,607.401733 z"/>
+<path fill="#2C1B38" opacity="1.000000" stroke="none" d="M393.167664,222.135361 C395.836517,216.346741 398.299530,210.879730 400.886688,205.472107 C402.713867,201.652969 401.828064,199.600952 397.687042,197.932022 C371.438080,187.353119 345.283661,176.539017 319.130066,165.725204 C317.242554,164.944763 315.608429,163.551605 313.856476,162.443344 C313.844757,161.916824 313.833008,161.390289 313.821289,160.863770 C317.229431,159.551041 320.562012,157.976562 324.057678,156.966873 C352.697083,148.694702 381.322418,140.368225 410.038605,132.368973 C446.290100,122.270676 482.635071,112.508537 518.916992,102.518913 C545.072021,95.317589 571.193542,87.994682 597.321899,80.696877 C604.207703,78.773628 611.004883,76.496323 617.952576,74.843231 C622.967957,73.649902 623.989197,75.065216 622.519165,80.126289 C611.607910,117.691093 600.536133,155.210022 589.808777,192.827225 C579.903259,227.562531 570.469543,262.432159 560.628113,297.186035 C552.963867,324.251465 545.015015,351.236572 537.094116,378.228424 C536.680847,379.636414 535.343628,380.773224 534.436646,382.036316 C533.194336,380.848877 531.400269,379.889954 530.798584,378.437195 C526.595764,368.289734 522.621338,358.047333 518.609131,347.821472 C512.529846,332.327362 506.569031,316.785889 500.366760,301.341309 C498.244965,296.057739 496.229919,295.575500 491.793060,299.283600 C487.721344,302.686523 484.038361,306.560974 480.245728,310.290283 C457.331512,332.821869 434.296814,355.233307 411.585815,377.968109 C398.506958,391.060669 386.558197,405.158081 376.635284,420.885620 C375.511597,422.666687 373.239960,423.723511 371.500641,425.116180 C370.167511,423.183594 367.908875,421.366638 367.650604,419.299713 C365.897430,405.269684 363.767761,391.215027 363.271515,377.115112 C362.350586,350.946106 363.755157,324.846710 368.990814,299.066650 C374.345795,272.698822 382.487366,247.220078 393.167664,222.135361 z"/>
+</svg></div></div>
       <h2>Accès administrateur</h2>
       <p>Cette page est réservée à l’administration BâtiSwift. Entrez votre clé <strong>ADMIN_SECRET</strong>.</p>
       <input id="admin-secret-input" type="password" autocomplete="current-password" placeholder="ADMIN_SECRET" required>
@@ -592,11 +40,10 @@
   <div class="admin-shell">
     <aside class="admin-sidebar">
       <div class="admin-brand">
-        <div class="admin-brand-mark">
-          <svg viewBox="0 0 100 100" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-            <path d="M22.5 64.2C13.2 59.4 8.5 48.7 10.9 38.3C12.8 30.1 19.3 23.6 27.5 21.7C37.9 19.3 48.6 24 53.4 33.3L54.7 32.5C54.1 27.9 55.6 23.1 59.3 19.4L78.2 0.5C79.7 -1 82.2 -1 83.7 0.5C85.2 2 85.2 4.5 83.7 6.0L64.8 24.9C61.1 28.6 56.3 30.1 51.7 29.5L52.5 30.8C55.4 36.4 55.2 43.1 51.9 48.5C48.5 53.9 42.6 57.3 36.2 57.8C31.5 58.2 26.8 56.5 22.5 64.2ZM24.4 36.5C26.1 34.8 28.8 34.8 30.5 36.5C32.2 38.2 32.2 40.9 30.5 42.6C28.8 44.3 26.1 44.3 24.4 42.6C22.7 40.9 22.7 38.2 24.4 36.5Z"/>
-          </svg>
-        </div>
+        <div class="admin-brand-mark"><div class="admin-supplied-logo" aria-label="Logo BâtiSwift"><svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="100%" viewBox="0 0 693 701" enable-background="new 0 0 693 701" xml:space="preserve">
+<path fill="#2C1B37" opacity="1.000000" stroke="none" d="M197.411118,607.401733 C212.396896,592.946777 226.939560,578.531372 241.937256,564.606079 C252.557343,554.745361 257.019318,544.179810 252.177155,529.419556 C246.843155,513.159973 243.059418,496.348450 239.372726,479.607239 C236.948074,468.596893 231.344254,462.225922 220.107224,459.566742 C202.617844,455.427948 185.277237,450.551422 168.089844,445.282196 C155.777802,441.507599 146.115067,443.611481 136.959442,453.173431 C113.343811,477.837280 89.081017,501.881409 65.079285,526.175598 C59.803768,531.515442 57.464722,530.970398 55.285671,523.963318 C49.477322,505.285706 49.764767,486.200775 51.611031,467.051819 C53.162868,450.956512 57.599804,435.368958 65.058411,421.274323 C72.163803,407.847137 80.995354,395.085236 90.620293,383.298401 C104.585625,366.196259 122.318893,353.418549 142.694717,344.624268 C159.483582,337.378113 176.849335,332.276947 195.312317,332.064178 C209.307495,331.902893 223.307190,331.911224 237.302643,332.057709 C251.943924,332.210907 264.896942,327.742310 277.257690,319.890289 C295.903351,308.045929 311.302826,292.737457 326.243652,276.798981 C329.312256,273.525452 332.474762,270.339905 335.540710,267.063934 C344.406982,257.590271 353.176697,248.024811 362.139954,238.644135 C364.698120,235.966873 367.787140,233.796844 370.632721,231.394211 C371.165771,231.682999 371.698822,231.971786 372.231873,232.260559 C372.033051,234.013428 372.154633,235.879059 371.583740,237.500977 C367.663513,248.638947 363.502045,259.692200 359.602295,270.837128 C353.720154,287.647614 352.770294,305.356995 349.926086,322.753357 C346.420624,344.194458 345.772949,365.618500 348.199615,386.955444 C350.410797,406.397552 353.704224,425.874023 358.515900,444.828827 C367.480957,480.145233 366.305023,514.468933 354.538086,549.001282 C346.469757,572.679382 332.431549,591.836121 314.127594,607.961609 C298.277527,621.925293 279.987732,632.180969 259.783997,638.931763 C240.943924,645.226990 221.733109,649.246521 201.870972,647.741699 C191.841507,646.981812 181.878632,644.602600 172.048050,642.270874 C167.134705,641.105408 166.841751,638.919006 170.369507,635.227478 C179.223999,625.962097 188.222031,616.833923 197.411118,607.401733 z"/>
+<path fill="#2C1B38" opacity="1.000000" stroke="none" d="M393.167664,222.135361 C395.836517,216.346741 398.299530,210.879730 400.886688,205.472107 C402.713867,201.652969 401.828064,199.600952 397.687042,197.932022 C371.438080,187.353119 345.283661,176.539017 319.130066,165.725204 C317.242554,164.944763 315.608429,163.551605 313.856476,162.443344 C313.844757,161.916824 313.833008,161.390289 313.821289,160.863770 C317.229431,159.551041 320.562012,157.976562 324.057678,156.966873 C352.697083,148.694702 381.322418,140.368225 410.038605,132.368973 C446.290100,122.270676 482.635071,112.508537 518.916992,102.518913 C545.072021,95.317589 571.193542,87.994682 597.321899,80.696877 C604.207703,78.773628 611.004883,76.496323 617.952576,74.843231 C622.967957,73.649902 623.989197,75.065216 622.519165,80.126289 C611.607910,117.691093 600.536133,155.210022 589.808777,192.827225 C579.903259,227.562531 570.469543,262.432159 560.628113,297.186035 C552.963867,324.251465 545.015015,351.236572 537.094116,378.228424 C536.680847,379.636414 535.343628,380.773224 534.436646,382.036316 C533.194336,380.848877 531.400269,379.889954 530.798584,378.437195 C526.595764,368.289734 522.621338,358.047333 518.609131,347.821472 C512.529846,332.327362 506.569031,316.785889 500.366760,301.341309 C498.244965,296.057739 496.229919,295.575500 491.793060,299.283600 C487.721344,302.686523 484.038361,306.560974 480.245728,310.290283 C457.331512,332.821869 434.296814,355.233307 411.585815,377.968109 C398.506958,391.060669 386.558197,405.158081 376.635284,420.885620 C375.511597,422.666687 373.239960,423.723511 371.500641,425.116180 C370.167511,423.183594 367.908875,421.366638 367.650604,419.299713 C365.897430,405.269684 363.767761,391.215027 363.271515,377.115112 C362.350586,350.946106 363.755157,324.846710 368.990814,299.066650 C374.345795,272.698822 382.487366,247.220078 393.167664,222.135361 z"/>
+</svg></div></div>
         <div>
           <strong>BâtiSwift</strong>
           <small>Administration</small>
@@ -656,25 +103,42 @@
         </article>
 
         <article class="admin-card integration">
-          <div class="admin-card-head">
-            <h2 class="admin-card-title"><span class="gold">◈</span> Revenus & connexions</h2>
-          </div>
-          <div class="integration-item">
-            <div class="integration-icon">S</div>
-            <div><strong>Stripe</strong><span>Source financière à connecter au cockpit</span></div>
-            <span class="status-dot pending"></span>
-          </div>
-          <div class="integration-item">
-            <div class="integration-icon">A</div>
-            <div><strong>Google Analytics 4</strong><span>Trafic et comportement à connecter</span></div>
-            <span class="status-dot pending"></span>
-          </div>
-          <div class="integration-item" style="margin-bottom:0;">
-            <div class="integration-icon">DB</div>
-            <div><strong>PostgreSQL</strong><span>Artisans et leads · opérationnel</span></div>
-            <span class="status-dot"></span>
-          </div>
-        </article>
+<div class="admin-card-head">
+<h2 class="admin-card-title"><span class="gold">◈</span> Revenus & connexions</h2>
+</div>
+
+<div class="integration-item">
+<div class="integration-icon">S</div>
+<div><strong>Stripe</strong><span>Accès au tableau de bord financier</span></div>
+<span class="status-dot pending" id="stripe-status-dot"></span>
+</div>
+<div class="integration-config">
+<p class="integration-help">Le secret Stripe ne doit jamais être placé dans ce fichier HTML. Le bouton ouvre le tableau de bord Stripe. Les statistiques financières du cockpit nécessitent un endpoint sécurisé côté backend.</p>
+<button class="btn btn-gold btn-sm" type="button" id="open-stripe-btn">Ouvrir Stripe</button>
+<div class="integration-message" id="stripe-message"></div>
+</div>
+
+<div class="integration-item" style="margin-top:18px;">
+<div class="integration-icon">A</div>
+<div><strong>Google Analytics 4</strong><span>Trafic et comportement du dashboard</span></div>
+<span class="status-dot pending" id="ga-status-dot"></span>
+</div>
+<div class="integration-config" id="ga-config">
+<label for="ga4-id">ID de mesure Google Analytics 4</label>
+<input id="ga4-id" type="text" inputmode="text" autocomplete="off" placeholder="G-XXXXXXXXXX" maxlength="40">
+<div class="integration-actions">
+<button class="btn btn-gold btn-sm" type="button" id="save-ga-btn">Enregistrer &amp; activer</button>
+<button class="btn btn-sm" type="button" id="disable-ga-btn">Désactiver</button>
+</div>
+<div class="integration-message" id="ga-message"></div>
+</div>
+
+<div class="integration-item" style="margin-bottom:0;margin-top:18px;">
+<div class="integration-icon">DB</div>
+<div><strong>PostgreSQL</strong><span>Artisans et leads · opérationnel</span></div>
+<span class="status-dot"></span>
+</div>
+</article>
       </section>
 
       <section class="admin-row two" id="leads">
@@ -717,7 +181,7 @@
             <div style="font-size:2rem;color:var(--or);">⌁</div>
             <strong style="display:block;margin-top:5px;font-size:.85rem;">Intégration Google Analytics 4</strong>
             <p style="font-size:.72rem;margin-top:5px;">Les données de trafic et d’audience seront disponibles après connexion backend.</p>
-            <span class="btn btn-gold btn-sm" style="margin-top:10px;cursor:default;">À configurer</span>
+            <button class="btn btn-gold btn-sm" type="button" id="open-ga-config-btn" style="margin-top:10px;">Configurer</button>
           </div>
         </article>
       </section>
@@ -730,7 +194,70 @@
   </div>
 
   <script>
-    const API_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    <script>
+(function(){
+const KEY='batiswift_ga4_measurement_id';
+function id(x){return document.getElementById(x)}
+function setStatus(active,text){
+  const dot=id('ga-status-dot');
+  if(dot) dot.className='status-dot '+(active?'success':'pending');
+}
+function activateGA(measurementId){
+  if(!/^G-[A-Z0-9]+$/i.test(measurementId))
+    throw new Error('ID invalide : utilise le format G-XXXXXXXXXX.');
+  window.dataLayer=window.dataLayer||[];
+  window.gtag=window.gtag||function(){dataLayer.push(arguments);};
+  const old=document.querySelector('script[data-batiswift-ga4]');
+  if(old) old.remove();
+  const s=document.createElement('script');
+  s.async=true;
+  s.dataset.batiswiftGa4='1';
+  s.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(measurementId);
+  document.head.appendChild(s);
+  gtag('js',new Date());
+  gtag('config',measurementId,{anonymize_ip:true});
+  window.BATISWIFT_GA4_ID=measurementId;
+}
+function refreshGA(){
+  const saved=localStorage.getItem(KEY)||'';
+  const input=id('ga4-id');
+  if(input) input.value=saved;
+  setStatus(!!saved,saved?'Actif : '+saved:'Non configuré');
+}
+id('save-ga-btn')?.addEventListener('click',function(){
+  const input=id('ga4-id'), msg=id('ga-message');
+  const value=(input?.value||'').trim().toUpperCase();
+  try{
+    activateGA(value);
+    localStorage.setItem(KEY,value);
+    setStatus(true,'Actif : '+value);
+    if(msg) msg.textContent='Google Analytics 4 activé pour ce dashboard.';
+  }catch(e){
+    if(msg) msg.textContent=e.message;
+  }
+});
+id('disable-ga-btn')?.addEventListener('click',function(){
+  localStorage.removeItem(KEY);
+  document.querySelector('script[data-batiswift-ga4]')?.remove();
+  delete window.BATISWIFT_GA4_ID;
+  refreshGA();
+  const msg=id('ga-message');
+  if(msg) msg.textContent='Google Analytics 4 désactivé pour ce navigateur.';
+});
+id('open-ga-config-btn')?.addEventListener('click',function(){
+  id('ga-config')?.scrollIntoView({behavior:'smooth',block:'center'});
+  id('ga4-id')?.focus();
+});
+id('open-stripe-btn')?.addEventListener('click',function(){
+  window.open('https://dashboard.stripe.com/','_blank','noopener,noreferrer');
+  const msg=id('stripe-message');
+  if(msg) msg.textContent='Tableau de bord Stripe ouvert dans un nouvel onglet.';
+});
+refreshGA();
+})();
+</script>
+
+const API_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? 'http://localhost:8000'
       : 'https://agent-btp.onrender.com';
     const SECRET_KEY = 'batiswift_admin_secret';
