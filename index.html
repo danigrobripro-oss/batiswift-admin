@@ -315,7 +315,7 @@
       <p>Cette page est réservée à l’administration BâtiSwift. Entrez votre clé <strong>ADMIN_SECRET</strong>.</p>
       <input id="admin-secret-input" type="password" autocomplete="current-password" placeholder="ADMIN_SECRET" required>
       <div class="login-error" id="login-error">Clé incorrecte ou serveur indisponible.</div>
-      <button class="btn btn-gold btn-block" type="submit" style="margin-top:12px;">Ouvrir le dashboard</button>
+      <button class="btn btn-gold btn-block" type="submit" id="admin-login-submit" style="margin-top:12px;">Ouvrir le dashboard</button>
     </form>
   </div>
 
@@ -587,12 +587,19 @@
       return { 'X-Admin-Secret': adminSecret, 'Accept': 'application/json' };
     }
 
-    async function adminFetch(path) {
+    async function adminFetch(path, timeoutMs = 60000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       let response;
       try {
-        response = await fetch(`${API_URL}${path}`, { headers: adminHeaders(), cache: 'no-store' });
+        response = await fetch(`${API_URL}${path}`, { headers: adminHeaders(), cache: 'no-store', signal: controller.signal });
       } catch (networkError) {
+        if (networkError.name === 'AbortError') {
+          throw new Error('Le serveur ne répond pas depuis 60s. Vérifie que ton backend Render est bien démarré (onglet Logs).');
+        }
         throw new Error('Serveur inaccessible (réseau, CORS, ou backend Render endormi/hors-ligne).');
+      } finally {
+        clearTimeout(timer);
       }
       let data = null;
       try { data = await response.json(); } catch (_) {}
@@ -808,9 +815,27 @@
       event.preventDefault();
       const secret = $('admin-secret-input').value.trim();
       if (!secret) return;
+
+      const submitBtn = $('admin-login-submit');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Connexion en cours…';
+      $('login-error').style.display = 'block';
+      $('login-error').style.color = 'var(--gris)';
+      $('login-error').textContent = 'Connexion au serveur…';
+
+      const slowNoticeTimer = setTimeout(() => {
+        $('login-error').textContent = 'Le serveur Render met du temps à se réveiller (plan gratuit), ça peut prendre jusqu\'à 60 secondes...';
+      }, 6000);
+
       const errorMessage = await validateSecret(secret);
+      clearTimeout(slowNoticeTimer);
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Ouvrir le dashboard';
+
       if (errorMessage) {
         $('login-error').style.display = 'block';
+        $('login-error').style.color = 'var(--danger)';
         $('login-error').textContent = errorMessage;
       }
     });
