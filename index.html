@@ -588,7 +588,12 @@
     }
 
     async function adminFetch(path) {
-      const response = await fetch(`${API_URL}${path}`, { headers: adminHeaders(), cache: 'no-store' });
+      let response;
+      try {
+        response = await fetch(`${API_URL}${path}`, { headers: adminHeaders(), cache: 'no-store' });
+      } catch (networkError) {
+        throw new Error('Serveur inaccessible (réseau, CORS, ou backend Render endormi/hors-ligne).');
+      }
       let data = null;
       try { data = await response.json(); } catch (_) {}
       if (!response.ok) {
@@ -792,10 +797,10 @@
         $('admin-overlay').classList.remove('open');
         $('login-error').style.display = 'none';
         await loadDashboard();
-        return true;
+        return null;
       } catch (e) {
         adminSecret = '';
-        return false;
+        return e.message || 'Erreur inconnue.';
       }
     }
 
@@ -803,10 +808,10 @@
       event.preventDefault();
       const secret = $('admin-secret-input').value.trim();
       if (!secret) return;
-      const ok = await validateSecret(secret);
-      if (!ok) {
+      const errorMessage = await validateSecret(secret);
+      if (errorMessage) {
         $('login-error').style.display = 'block';
-        $('login-error').textContent = 'ADMIN_SECRET incorrect ou backend inaccessible.';
+        $('login-error').textContent = errorMessage;
       }
     });
 
