@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connexion Stripe — BâtiSwift</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #F5F0EB;
+            color: #2B2B2B;
+            min-height: 100vh;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .container {
+            max-width: 560px;
+            width: 100%;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-bottom: 24px;
+            color: #8B8B8B;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .back-link:hover {
+            color: #2B2B2B;
+        }
+
+        h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #8B8B8B;
+            font-size: 15px;
+            margin-bottom: 32px;
+            line-height: 1.5;
+        }
+
+        .card {
+            background: #ffffff;
+            border-radius: 22px;
+            padding: 32px;
+            box-shadow: 0 8px 32px rgba(43, 43, 43, 0.08);
+        }
+
+        .status-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .status-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .status-dot.gray { background: #C4C4C4; }
+        .status-dot.orange { background: #F5A623; }
+        .status-dot.green { background: #27AE60; }
+        .status-dot.red { background: #E74C3C; }
+
+        .status-label {
+            font-weight: bold;
+            font-size: 17px;
+        }
+
+        .status-detail {
+            color: #8B8B8B;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 24px;
+        }
+
+        .actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .btn {
+            display: inline-block;
+            text-align: center;
+            padding: 14px 24px;
+            border-radius: 50px;
+            font-size: 15px;
+            font-weight: bold;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: #2B2B2B;
+            color: #ffffff;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: #2B2B2B;
+            border: 1px solid #D8D2CC;
+        }
+
+        .loading {
+            text-align: center;
+            color: #8B8B8B;
+            font-size: 14px;
+            padding: 20px 0;
+        }
+
+        .alert {
+            padding: 14px 18px;
+            border-radius: 12px;
+            font-size: 14px;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .alert.success {
+            background: #E8F5E9;
+            color: #1B5E20;
+        }
+
+        .alert.error {
+            background: #FDECEA;
+            color: #B71C1C;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .info-box {
+            background: #F9F6F3;
+            border-radius: 12px;
+            padding: 16px 18px;
+            font-size: 13px;
+            color: #555;
+            line-height: 1.6;
+            margin-top: 24px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/dashboard.html" class="back-link">← Retour au tableau de bord</a>
+
+        <h1>Connexion Stripe</h1>
+        <p class="subtitle">
+            Connectez votre compte Stripe pour recevoir les paiements
+            de vos prestations via BâtiSwift.
+        </p>
+
+        <div id="alert-success" class="alert success hidden">
+            ✅ Votre compte Stripe a bien été connecté.
+        </div>
+        <div id="alert-error" class="alert error hidden"></div>
+
+        <div class="card">
+            <div id="loading" class="loading">Chargement du statut…</div>
+
+            <div id="content" class="hidden">
+                <div class="status-row">
+                    <div id="status-dot" class="status-dot gray"></div>
+                    <div id="status-label" class="status-label">—</div>
+                </div>
+
+                <div id="status-detail" class="status-detail"></div>
+
+                <div class="actions">
+                    <button id="btn-action" class="btn btn-primary hidden"></button>
+                    <button id="btn-refresh" class="btn btn-secondary">
+                        Actualiser le statut
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-box">
+            🔒 BâtiSwift ne stocke jamais vos informations bancaires.
+            Le formulaire est hébergé par Stripe, leader mondial du paiement en ligne.
+        </div>
+    </div>
+
+    <script>
+        // ⚠️ À ADAPTER : nom de la clé dans laquelle ton frontend
+        // stocke le token JWT après connexion.
+        const TOKEN_KEY = "token";
+        const API_BASE = "https://agent-btp.onrender.com";
+
+        const alertSuccess = document.getElementById("alert-success");
+        const alertError = document.getElementById("alert-error");
+        const loading = document.getElementById("loading");
+        const content = document.getElementById("content");
+        const statusDot = document.getElementById("status-dot");
+        const statusLabel = document.getElementById("status-label");
+        const statusDetail = document.getElementById("status-detail");
+        const btnAction = document.getElementById("btn-action");
+        const btnRefresh = document.getElementById("btn-refresh");
+
+        function getToken() {
+            return localStorage.getItem(TOKEN_KEY);
+        }
+
+        function showError(message) {
+            alertError.textContent = message;
+            alertError.classList.remove("hidden");
+        }
+
+        function hideErrors() {
+            alertError.classList.add("hidden");
+            alertSuccess.classList.add("hidden");
+        }
+
+        // Affiche le message de succès si on revient de Stripe
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get("stripe") === "success") {
+            alertSuccess.classList.remove("hidden");
+            // Nettoie l'URL pour ne pas garder le paramètre
+            window.history.replaceState({}, "", "/stripe.html");
+        }
+
+        const STATUS_MAP = {
+            not_created: {
+                dot: "gray",
+                label: "Non connecté",
+                detail: "Vous n'avez pas encore connecté de compte Stripe. Cliquez ci-dessous pour commencer : vous serez redirigé vers un formulaire sécurisé hébergé par Stripe.",
+                buttonText: "Connecter mon compte Stripe",
+                buttonAction: "connect"
+            },
+            pending: {
+                dot: "orange",
+                label: "En cours de vérification",
+                detail: "Votre compte Stripe est en cours de configuration. Si vous n'avez pas terminé le formulaire, cliquez ci-dessous pour le reprendre.",
+                buttonText: "Continuer la configuration",
+                buttonAction: "connect"
+            },
+            verified: {
+                dot: "green",
+                label: "Compte vérifié ✅",
+                detail: "Votre compte Stripe est entièrement configuré. Vous pouvez recevoir des paiements de prestations via BâtiSwift.",
+                buttonText: null,
+                buttonAction: null
+            },
+            restricted: {
+                dot: "red",
+                label: "Compte restreint ⚠️",
+                detail: "Stripe a besoin d'informations supplémentaires pour activer votre compte. Cliquez ci-dessous pour régulariser votre situation.",
+                buttonText: "Régulariser mon compte",
+                buttonAction: "connect"
+            }
+        };
+
+        function renderStatus(status) {
+            const config = STATUS_MAP[status] || STATUS_MAP.not_created;
+
+            statusDot.className = "status-dot " + config.dot;
+            statusLabel.textContent = config.label;
+            statusDetail.textContent = config.detail;
+
+            if (config.buttonText) {
+                btnAction.textContent = config.buttonText;
+                btnAction.dataset.action = config.buttonAction;
+                btnAction.classList.remove("hidden");
+                btnAction.disabled = false;
+            } else {
+                btnAction.classList.add("hidden");
+            }
+        }
+
+        async function loadStatus() {
+            hideErrors();
+            loading.classList.remove("hidden");
+            content.classList.add("hidden");
+
+            const token = getToken();
+            if (!token) {
+                loading.classList.add("hidden");
+                showError("Vous devez être connecté pour accéder à cette page.");
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/artisan/stripe/status`, {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+
+                if (response.status === 401 || response.status === 403) {
+                    loading.classList.add("hidden");
+                    showError("Votre session a expiré. Reconnectez-vous.");
+                    return;
+                }
+
+                const data = await response.json();
+                renderStatus(data.status);
+                loading.classList.add("hidden");
+                content.classList.remove("hidden");
+            } catch (error) {
+                loading.classList.add("hidden");
+                showError("Impossible de charger le statut. Vérifiez votre connexion.");
+                console.error(error);
+            }
+        }
+
+        async function startOnboarding() {
+            hideErrors();
+            btnAction.disabled = true;
+            btnAction.textContent = "Redirection vers Stripe…";
+
+            const token = getToken();
+            if (!token) {
+                showError("Vous devez être connecté.");
+                btnAction.disabled = false;
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/artisan/stripe/connect`, {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.onboarding_url) {
+                    showError(data.error || "Impossible de créer le lien Stripe.");
+                    btnAction.disabled = false;
+                    loadStatus();
+                    return;
+                }
+
+                window.location.href = data.onboarding_url;
+            } catch (error) {
+                showError("Erreur réseau. Réessayez dans un instant.");
+                btnAction.disabled = false;
+                console.error(error);
+            }
+        }
+
+        btnAction.addEventListener("click", () => {
+            if (btnAction.dataset.action === "connect") {
+                startOnboarding();
+            }
+        });
+
+        btnRefresh.addEventListener("click", loadStatus);
+
+        // Charge le statut au démarrage
+        loadStatus();
+    </script>
+</body>
+</html>
