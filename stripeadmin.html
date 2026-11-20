@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finances Stripe — BâtiSwift Admin</title>
+  <link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="/css/admin.css">
+  <style>
+    body.admin-body { background: var(--beige); }
+
+    .admin-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+    }
+
+    .admin-sidebar {
+      position: sticky; top: 0; height: 100vh; overflow-y: auto;
+      background: linear-gradient(180deg, var(--anthracite2) 0%, #24132e 65%, #1A0F23 100%);
+      color: var(--blanc); padding: 26px 16px 20px;
+      display: flex; flex-direction: column; z-index: 20;
+      box-shadow: 8px 0 30px rgba(26,15,35,.10);
+    }
+    .admin-brand {
+      display: flex; align-items: center; gap: 12px;
+      padding: 6px 10px 24px;
+      border-bottom: 1px solid rgba(113,56,213,.16);
+      margin-bottom: 22px;
+    }
+    .admin-brand-mark {
+      width: 42px; height: 42px;
+      border: 1px solid rgba(113,56,213,.65);
+      border-radius: 12px; display: grid; place-items: center;
+      color: var(--or-light); font-size: 21px;
+      background: rgba(113,56,213,.08);
+    }
+    .admin-brand strong {
+      display: block; font-family: var(--font-display);
+      font-size: 1.55rem; line-height: 1; color: var(--blanc);
+    }
+    .admin-brand small {
+      display: block; margin-top: 4px;
+      color: rgba(255,255,255,.58); font-size: .72rem;
+    }
+    .admin-nav { display: flex; flex-direction: column; gap: 6px; }
+    .admin-nav a {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 13px; border-radius: 12px;
+      color: rgba(255,255,255,.72); font-size: .88rem;
+      transition: all var(--transition);
+    }
+    .admin-nav a:hover,
+    .admin-nav a.active {
+      color: var(--blanc);
+      background: linear-gradient(90deg, rgba(113,56,213,.96), rgba(113,56,213,.72));
+      box-shadow: 0 7px 20px rgba(113,56,213,.18);
+    }
+    .admin-nav .nav-icon { width: 22px; text-align: center; font-size: 1.05rem; }
+    .admin-sidebar-bottom {
+      margin-top: auto; padding-top: 18px;
+      border-top: 1px solid rgba(255,255,255,.08);
+    }
+    .secure-status {
+      padding: 12px; border-radius: 13px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(113,56,213,.13);
+      margin-bottom: 12px; font-size: .75rem;
+      color: rgba(255,255,255,.62);
+    }
+    .secure-status strong { color: var(--or-light); display:block; margin-bottom:2px; }
+
+    .admin-main { min-width: 0; padding: 28px 34px 48px; }
+
+    .admin-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 20px; margin-bottom: 30px;
+    }
+    .admin-eyebrow {
+      color: var(--or); font-size: .76rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .12em; margin-bottom: 5px;
+    }
+    .admin-title { margin: 0; font-size: clamp(2rem, 3.4vw, 3.1rem); font-family: var(--font-display); }
+    .admin-subtitle { margin-top: 7px; color: var(--gris); font-size: .92rem; }
+
+    .admin-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .admin-actions .btn { font-size:.84rem; padding:10px 17px; }
+    .last-update { font-size:.72rem; color:var(--gris); text-align:right; }
+
+    .mode-badge {
+      display: inline-block; padding: 4px 12px; border-radius: 50px;
+      font-size: .7rem; font-weight: 700; letter-spacing: .04em;
+      text-transform: uppercase; margin-left: 12px;
+    }
+    .mode-badge.live { background: rgba(16,185,129,.12); color: #065f46; }
+    .mode-badge.test { background: rgba(232,163,61,.15); color: #925c09; }
+
+    .admin-grid-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px; margin-bottom: 18px;
+    }
+    .admin-stat {
+      position: relative; overflow: hidden;
+      background: var(--glass-bg);
+      border: 1.5px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--glass-shadow);
+      padding: 20px; min-height: 142px;
+    }
+    .admin-stat::after {
+      content: ""; position: absolute;
+      width: 90px; height: 90px; right: -34px; bottom: -38px;
+      border-radius: 50%; background: rgba(113,56,213,.11);
+    }
+    .stat-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .stat-icon {
+      width: 38px; height: 38px; border-radius: 12px;
+      display: grid; place-items: center;
+      color: var(--or); background: rgba(113,56,213,.13); font-size: 1.05rem;
+    }
+    .stat-label { color: var(--gris); font-size: .76rem; }
+    .stat-number {
+      margin-top: 11px; font-family: var(--font-display);
+      font-size: 2.35rem; font-weight: 700;
+      color: var(--anthracite); line-height: 1;
+    }
+    .stat-note { margin-top: 7px; font-size: .7rem; color: var(--gris); }
+
+    .admin-row { display: grid; gap: 18px; margin-bottom: 18px; }
+    .admin-row.two { grid-template-columns: minmax(0,1.55fr) minmax(300px,.9fr); }
+    .admin-row.three { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) minmax(220px,.8fr); }
+
+    .admin-card {
+      background: var(--glass-bg);
+      border: 1.5px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--glass-shadow);
+      padding: 20px; min-width: 0;
+    }
+    .admin-card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 16px;
+    }
+    .admin-card-title {
+      display: flex; align-items: center; gap: 9px;
+      font-family: var(--font-display); font-size: 1.42rem; font-weight: 600;
+    }
+    .admin-card-title .gold { color: var(--or); }
+    .admin-card-link { color: var(--or); font-size: .74rem; font-weight: 600; }
+
+    .bars {
+      display: flex; align-items: flex-end; gap: 6px;
+      min-height: 180px; padding: 8px 4px 0;
+      border-bottom: 1px solid var(--beige-dark);
+    }
+    .bar-day {
+      flex: 1; height: 100%;
+      display: flex; flex-direction: column;
+      justify-content: flex-end; align-items: center;
+      gap: 6px; min-width: 0;
+    }
+    .bar {
+      width: 100%; min-height: 3px;
+      border-radius: 6px 6px 2px 2px;
+      background: linear-gradient(180deg, var(--or-light), var(--or));
+      box-shadow: 0 3px 10px rgba(113,56,213,.18);
+      transition: all var(--transition);
+    }
+    .bar:hover { transform: scaleY(1.05); }
+    .bar-label { font-size: .55rem; color: var(--gris); white-space: nowrap; }
+
+    .mini-metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .mini-metric {
+      padding: 13px; border-radius: 14px;
+      background: rgba(255,255,255,.48);
+      border: 1px solid var(--beige-dark);
+    }
+    .mini-metric .value {
+      font-family: var(--font-display);
+      font-size: 1.55rem; font-weight: 700; color: var(--anthracite);
+    }
+    .mini-metric .label { color: var(--gris); font-size: .66rem; }
+
+    .table-wrap {
+      overflow: auto; border: 1px solid var(--beige-dark);
+      border-radius: 14px; background: rgba(255,255,255,.44);
+    }
+    .admin-table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: .76rem; }
+    .admin-table th {
+      background: rgba(245,240,235,.82); color: var(--anthracite);
+      font-weight: 600; text-align: left; padding: 11px 12px;
+      border-bottom: 1px solid var(--beige-dark); white-space: nowrap;
+    }
+    .admin-table td {
+      padding: 10px 12px; color: var(--gris);
+      border-bottom: 1px solid var(--beige-dark); white-space: nowrap;
+    }
+    .admin-table tbody tr:last-child td { border-bottom: none; }
+    .admin-table tbody tr:hover td { background: rgba(113,56,213,.045); }
+    .badge-admin {
+      display: inline-flex; align-items: center;
+      padding: 3px 9px; border-radius: 50px;
+      font-size: .65rem; font-weight: 600;
+    }
+    .badge-admin.success { background: rgba(16,185,129,.12); color:#065f46; }
+    .badge-admin.gold { background: rgba(113,56,213,.13); color:#5A2AA8; }
+    .badge-admin.danger { background: rgba(239,68,68,.12); color:#7f1d1d; }
+    .badge-admin.warning { background: rgba(232,163,61,.15); color:#925c09; }
+
+    .empty-state, .error-state {
+      padding: 28px; text-align: center;
+      color: var(--gris); font-size: .82rem;
+    }
+    .error-state { color: #9f1239; }
+
+    .admin-footer {
+      margin-top: 24px; padding-top: 16px;
+      border-top: 1px solid var(--beige-dark);
+      display: flex; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+      color: var(--gris); font-size: .68rem;
+    }
+
+    .admin-overlay {
+      position: fixed; inset: 0;
+      background: rgba(26,15,35,.64); backdrop-filter: blur(7px);
+      z-index: 1000; display: none;
+      align-items: center; justify-content: center; padding: 20px;
+    }
+    .admin-overlay.open { display: flex; }
+    .admin-login {
+      width: min(440px,100%); background: var(--blanc);
+      border: 1px solid rgba(113,56,213,.35);
+      border-radius: var(--radius-xl); padding: 34px;
+      box-shadow: 0 30px 90px rgba(26,15,35,.35);
+    }
+    .admin-login-mark {
+      width: 52px; height: 52px; border-radius: 15px;
+      display: grid; place-items: center;
+      background: rgba(113,56,213,.12); color: var(--or);
+      font-size: 1.35rem; margin-bottom: 16px;
+    }
+    .admin-login h2 { font-size: 2rem; font-family: var(--font-display); }
+    .admin-login p { font-size: .83rem; margin: 8px 0 20px; color: var(--gris); }
+    .admin-login input {
+      width: 100%; padding: 13px 15px;
+      border: 1.5px solid var(--gris-light); border-radius: 12px;
+      outline: none; color: var(--anthracite); background: var(--gris-ultra);
+    }
+    .admin-login input:focus { border-color: var(--or); box-shadow: 0 0 0 3px rgba(113,56,213,.12); }
+    .admin-login .login-error {
+      display: none; color: var(--danger);
+      font-size: .76rem; margin: 8px 0;
+    }
+    .loading { opacity: .55; }
+
+    @media (max-width: 1180px) {
+      .admin-shell { grid-template-columns: 210px minmax(0,1fr); }
+      .admin-main { padding: 24px; }
+      .admin-grid-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .admin-row.three { grid-template-columns: 1fr 1fr; }
+      .admin-row.three .admin-card:last-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 860px) {
+      .admin-shell { display: block; }
+      .admin-sidebar { position: relative; height: auto; padding: 16px; }
+      .admin-brand { margin-bottom: 12px; padding-bottom: 14px; }
+      .admin-nav { flex-direction: row; flex-wrap: wrap; }
+      .admin-nav a { flex: 1 1 140px; }
+      .admin-sidebar-bottom { margin-top: 14px; }
+      .admin-row.two, .admin-row.three { grid-template-columns: 1fr; }
+      .admin-row.three .admin-card:last-child { grid-column: auto; }
+      .admin-topbar { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 560px) {
+      .admin-main { padding: 18px 14px 32px; }
+      .admin-grid-stats { grid-template-columns: 1fr; }
+      .admin-card { padding: 15px; }
+      .mini-metrics { grid-template-columns: 1fr; }
+      .admin-actions { width: 100%; }
+      .admin-actions .btn { flex: 1; }
+      .admin-login { padding: 25px 20px; }
+    }
+  </style>
+</head>
+<body class="admin-body">
+
+  <!-- Overlay de connexion (identique à index.html) -->
+  <div class="admin-overlay open" id="admin-overlay">
+    <form class="admin-login" id="admin-login-form">
+      <div class="admin-login-mark">🔐</div>
+      <h2>Accès administrateur</h2>
+      <p>Cette page est réservée à l'administration BâtiSwift. Entrez votre clé <strong>ADMIN_SECRET</strong>.</p>
+      <input id="admin-secret-input" type="password" autocomplete="current-password" placeholder="ADMIN_SECRET" required>
+      <div class="login-error" id="login-error">Clé incorrecte ou serveur indisponible.</div>
+      <button class="btn btn-gold btn-block" type="submit" id="admin-login-submit" style="margin-top:12px;width:100%;padding:14px;border-radius:50px;background:linear-gradient(135deg,#8251DC,var(--or));color:#FFFFFF;font-weight:700;border:none;cursor:pointer;">Accéder aux finances</button>
+    </form>
+  </div>
+
+  <div class="admin-shell">
+    <aside class="admin-sidebar">
+      <div class="admin-brand">
+        <div class="admin-brand-mark">⚡</div>
+        <div>
+          <strong>BâtiSwift</strong>
+          <small>Administration</small>
+        </div>
+      </div>
+
+      <nav class="admin-nav" aria-label="Navigation administration">
+        <a href="/index.html"><span class="nav-icon">▦</span> Tableau de bord</a>
+        <a href="/index.html#artisans"><span class="nav-icon">♙</span> Artisans</a>
+        <a href="/index.html#leads"><span class="nav-icon">⌁</span> Leads</a>
+        <a href="/stripeadmin.html" class="active"><span class="nav-icon">€</span> Finances Stripe</a>
+        <a href="/index.html#pro"><span class="nav-icon">♕</span> Abonnements Pro</a>
+        <a href="/index.html#analytics"><span class="nav-icon">▥</span> Statistiques</a>
+      </nav>
+
+      <div class="admin-sidebar-bottom">
+        <div class="secure-status">
+          <strong>● Session sécurisée</strong>
+          Clé conservée uniquement pendant cette session navigateur.
+        </div>
+        <button class="btn btn-secondary btn-block" id="logout-btn" type="button" style="color:#fff;border-color:rgba(255,255,255,.18);width:100%;padding:11px;border-radius:50px;background:rgba(255,255,255,.06);cursor:pointer;">Se déconnecter</button>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <div class="admin-topbar">
+        <div>
+          <div class="admin-eyebrow">BâtiSwift · Finances</div>
+          <h1 class="admin-title">
+            Finances Stripe
+            <span class="mode-badge" id="mode-badge" style="display:none;">—</span>
+          </h1>
+          <p class="admin-subtitle">Performances financières du compte Stripe BâtiSwift.</p>
+        </div>
+        <div class="admin-actions">
+          <div class="last-update">Dernière mise à jour<br><strong id="last-update">—</strong></div>
+          <button class="btn btn-gold" id="refresh-btn" type="button">↻ Actualiser</button>
+        </div>
+      </div>
+
+      <!-- KPI financiers -->
+      <section class="admin-grid-stats">
+        <article class="admin-stat">
+          <div class="stat-head"><span class="stat-label">CA total</span><span class="stat-icon">€</span></div>
+          <div class="stat-number" id="kpi-ca-total">—</div>
+          <div class="stat-note">Depuis le début (500 derniers paiements)</div>
+        </article>
+        <article class="admin-stat">
+          <div class="stat-head"><span class="stat-label">CA 30 jours</span><span class="stat-icon">◒</span></div>
+          <div class="stat-number" id="kpi-ca-30d">—</div>
+          <div class="stat-note">Sur les 30 derniers jours</div>
+        </article>
+        <article class="admin-stat">
+          <div class="stat-head"><span class="stat-label">MRR</span><span class="stat-icon">♕</span></div>
+          <div class="stat-number" id="kpi-mrr">—</div>
+          <div class="stat-note">Revenus récurrents mensuels</div>
+        </article>
+        <article class="admin-stat">
+          <div class="stat-head"><span class="stat-label">Transactions</span><span class="stat-icon">✓</span></div>
+          <div class="stat-number" id="kpi-transactions">—</div>
+          <div class="stat-note">Paiements réussis</div>
+        </article>
+      </section>
+
+      <!-- Graphique + solde -->
+      <section class="admin-row two">
+        <article class="admin-card">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title"><span class="gold">◒</span> Évolution du CA (30 jours)</h2>
+          </div>
+          <div class="bars" id="chart-bars">
+            <div class="empty-state" style="padding:40px 0;width:100%;">Chargement…</div>
+          </div>
+        </article>
+
+        <article class="admin-card">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title"><span class="gold">◈</span> Solde Stripe</h2>
+          </div>
+          <div class="mini-metrics">
+            <div class="mini-metric">
+              <div class="value" id="kpi-balance-available">—</div>
+              <div class="label">Disponible</div>
+            </div>
+            <div class="mini-metric">
+              <div class="value" id="kpi-balance-pending">—</div>
+              <div class="label">En attente</div>
+            </div>
+            <div class="mini-metric">
+              <div class="value" id="kpi-subs">—</div>
+              <div class="label">Abonnements Pro actifs</div>
+            </div>
+            <div class="mini-metric">
+              <div class="value" id="kpi-mode-value">—</div>
+              <div class="label">Mode Stripe</div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Paiements récents -->
+      <section class="admin-row">
+        <article class="admin-card">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title"><span class="gold">⌁</span> Derniers paiements</h2>
+            <span class="admin-card-link">20 derniers</span>
+          </div>
+          <div class="table-wrap" id="payments-table">
+            <div class="empty-state loading">Chargement des paiements…</div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Abonnements -->
+      <section class="admin-row">
+        <article class="admin-card">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title"><span class="gold">♕</span> Abonnements BâtiSwift Pro</h2>
+            <span class="admin-card-link">50 derniers</span>
+          </div>
+          <div class="table-wrap" id="subscriptions-table">
+            <div class="empty-state loading">Chargement des abonnements…</div>
+          </div>
+        </article>
+      </section>
+
+      <div class="admin-footer">
+        <span>BâtiSwift · Finances privées</span>
+        <span>API protégée par ADMIN_SECRET · Données Stripe live</span>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const API_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? 'http://localhost:8000'
+      : 'https://agent-btp.onrender.com';
+    const SECRET_KEY = 'batiswift_admin_secret';
+
+    const $ = (id) => document.getElementById(id);
+    let adminSecret = sessionStorage.getItem(SECRET_KEY) || '';
+
+    function adminHeaders() {
+      return { 'X-Admin-Secret': adminSecret, 'Accept': 'application/json' };
+    }
+
+    async function adminFetch(path, timeoutMs = 60000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let response;
+      try {
+        response = await fetch(`${API_URL}${path}`, {
+          headers: adminHeaders(), cache: 'no-store', signal: controller.signal
+        });
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          throw new Error('Le serveur ne répond pas (60s). Le backend Render est peut-être endormi.');
+        }
+        throw new Error('Serveur inaccessible.');
+      } finally {
+        clearTimeout(timer);
+      }
+      let data = null;
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok) {
+        throw new Error((data && data.error) || `Erreur HTTP ${response.status}`);
+      }
+      return data;
+    }
+
+    function fmtEuro(n) {
+      if (n === null || n === undefined) return '—';
+      return Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
+    }
+
+    function fmtDate(v) {
+      if (!v) return '—';
+      const d = new Date(v);
+      if (Number.isNaN(d.getTime())) return '—';
+      return d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
+    function escapeHtml(v) {
+      return String(v ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[c]));
+    }
+
+    function statusBadge(paymentStatus) {
+      const s = String(paymentStatus || '').toLowerCase();
+      if (s === 'succeeded') return '<span class="badge-admin success">Réussi</span>';
+      if (s === 'processing' || s === 'requires_capture') return '<span class="badge-admin warning">En cours</span>';
+      if (s === 'canceled' || s === 'requires_payment_method') return '<span class="badge-admin danger">Échoué</span>';
+      return `<span class="badge-admin gold">${escapeHtml(paymentStatus || '—')}</span>`;
+    }
+
+    function subBadge(subStatus, cancelAtEnd) {
+      const s = String(subStatus || '').toLowerCase();
+      let label = s;
+      let cls = 'gold';
+      if (s === 'active') { label = 'Actif'; cls = 'success'; }
+      else if (s === 'trialing') { label = 'Essai'; cls = 'success'; }
+      else if (s === 'past_due') { label = 'Impayé'; cls = 'danger'; }
+      else if (s === 'canceled') { label = 'Annulé'; cls = 'danger'; }
+      else if (s === 'unpaid') { label = 'Impayé'; cls = 'danger'; }
+      const suffix = cancelAtEnd ? ' (résiliation)' : '';
+      return `<span class="badge-admin ${cls}">${label}${suffix}</span>`;
+    }
+
+    function renderChart(daily) {
+      const el = $('chart-bars');
+      const now = new Date();
+      const days = [];
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date(now); d.setDate(now.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        const found = (daily || []).find(x => x.date === key);
+        days.push({ date: key, amount: found ? found.amount_eur : 0, label: d.getDate() });
+      }
+      const max = Math.max(1, ...days.map(d => d.amount));
+      el.innerHTML = days.map(d => `
+        <div class="bar-day" title="${d.date} : ${fmtEuro(d.amount)}">
+          <div class="bar" style="height:${Math.max(4, (d.amount / max) * 160)}px;"></div>
+          <div class="bar-label">${d.label}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderPayments(payments) {
+      const el = $('payments-table');
+      if (!payments || !payments.length) {
+        el.innerHTML = '<div class="empty-state">Aucun paiement enregistré.</div>';
+        return;
+      }
+      const rows = payments.map(p => `
+        <tr>
+          <td><code style="font-size:.7rem;color:var(--gris);">${escapeHtml(p.id.slice(0, 20))}…</code></td>
+          <td>${escapeHtml(p.description || '—')}</td>
+          <td>${fmtEuro(p.amount_eur)}</td>
+          <td>${statusBadge(p.status)}</td>
+          <td>${fmtDate(p.created)}</td>
+        </tr>
+      `).join('');
+      el.innerHTML = `
+        <table class="admin-table">
+          <thead><tr><th>ID</th><th>Description</th><th>Montant</th><th>Statut</th><th>Date</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    function renderSubscriptions(subs) {
+      const el = $('subscriptions-table');
+      if (!subs || !subs.length) {
+        el.innerHTML = '<div class="empty-state">Aucun abonnement enregistré.</div>';
+        return;
+      }
+      const rows = subs.map(s => `
+        <tr>
+          <td><code style="font-size:.7rem;color:var(--gris);">${escapeHtml(s.id.slice(0, 20))}…</code></td>
+          <td>${escapeHtml(s.customer || '—')}</td>
+          <td>${fmtEuro(s.amount_eur)}</td>
+          <td>${subBadge(s.status, s.cancel_at_period_end)}</td>
+          <td>${fmtDate(s.current_period_end)}</td>
+        </tr>
+      `).join('');
+      el.innerHTML = `
+        <table class="admin-table">
+          <thead><tr><th>ID</th><th>Client</th><th>Montant</th><th>Statut</th><th>Prochaine échéance</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    async function loadFinance() {
+      $('refresh-btn').disabled = true;
+      $('refresh-btn').classList.add('loading');
+
+      try {
+        const [overview, payments, subs] = await Promise.all([
+          adminFetch('/api/admin/stripe/overview'),
+          adminFetch('/api/admin/stripe/payments?limit=20'),
+          adminFetch('/api/admin/stripe/subscriptions'),
+        ]);
+
+        // KPI
+        const r = overview.revenue || {};
+        $('kpi-ca-total').textContent = fmtEuro(r.ca_total_eur);
+        $('kpi-ca-30d').textContent = fmtEuro(r.ca_30d_eur);
+        $('kpi-mrr').textContent = fmtEuro(r.mrr_eur);
+        $('kpi-transactions').textContent = Number(r.nb_transactions || 0).toLocaleString('fr-FR');
+
+        // Solde
+        const b = overview.balance || {};
+        $('kpi-balance-available').textContent = fmtEuro(b.available_eur);
+        $('kpi-balance-pending').textContent = fmtEuro(b.pending_eur);
+        $('kpi-subs').textContent = Number(r.nb_subscriptions_actives || 0).toLocaleString('fr-FR');
+        $('kpi-mode-value').textContent = overview.mode === 'live' ? 'Live' : 'Test';
+
+        // Badge mode
+        const badge = $('mode-badge');
+        badge.textContent = overview.mode === 'live' ? 'Live' : 'Test';
+        badge.className = 'mode-badge ' + (overview.mode === 'live' ? 'live' : 'test');
+        badge.style.display = 'inline-block';
+
+        renderChart(overview.daily_30d || []);
+        renderPayments(payments.payments || []);
+        renderSubscriptions(subs.subscriptions || []);
+
+        $('last-update').textContent = new Date().toLocaleString('fr-FR', {
+          dateStyle: 'short', timeStyle: 'short'
+        });
+      } catch (err) {
+        console.error(err);
+        if (/403|refus|incorrect/i.test(err.message)) {
+          sessionStorage.removeItem(SECRET_KEY);
+          adminSecret = '';
+          showLogin(err.message);
+        } else {
+          $('payments-table').innerHTML = `<div class="error-state">Impossible de charger les paiements : ${escapeHtml(err.message)}</div>`;
+          $('subscriptions-table').innerHTML = `<div class="error-state">Impossible de charger les abonnements : ${escapeHtml(err.message)}</div>`;
+          $('chart-bars').innerHTML = `<div class="error-state">${escapeHtml(err.message)}</div>`;
+        }
+      } finally {
+        $('refresh-btn').disabled = false;
+        $('refresh-btn').classList.remove('loading');
+      }
+    }
+
+    function showLogin(message) {
+      $('admin-overlay').classList.add('open');
+      $('login-error').style.display = message ? 'block' : 'none';
+      $('login-error').textContent = message || 'Clé incorrecte ou serveur indisponible.';
+      $('admin-secret-input').focus();
+    }
+
+    async function validateSecret(secret) {
+      adminSecret = secret;
+      try {
+        await adminFetch('/api/admin/stripe/overview');
+        sessionStorage.setItem(SECRET_KEY, secret);
+        $('admin-overlay').classList.remove('open');
+        $('login-error').style.display = 'none';
+        await loadFinance();
+        return null;
+      } catch (e) {
+        adminSecret = '';
+        return e.message || 'Erreur inconnue.';
+      }
+    }
+
+    $('admin-login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const secret = $('admin-secret-input').value.trim();
+      if (!secret) return;
+
+      const btn = $('admin-login-submit');
+      btn.disabled = true;
+      btn.textContent = 'Connexion…';
+      $('login-error').style.display = 'block';
+      $('login-error').style.color = 'var(--gris)';
+      $('login-error').textContent = 'Connexion au serveur…';
+
+      const err = await validateSecret(secret);
+      btn.disabled = false;
+      btn.textContent = 'Accéder aux finances';
+
+      if (err) {
+        $('login-error').style.color = 'var(--danger)';
+        $('login-error').textContent = err;
+      }
+    });
+
+    $('refresh-btn').addEventListener('click', loadFinance);
+    $('logout-btn').addEventListener('click', () => {
+      sessionStorage.removeItem(SECRET_KEY);
+      adminSecret = '';
+      $('admin-secret-input').value = '';
+      showLogin();
+    });
+
+    if (adminSecret) {
+      $('admin-overlay').classList.remove('open');
+      loadFinance();
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>

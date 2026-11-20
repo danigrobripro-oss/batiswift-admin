@@ -1,0 +1,278 @@
+"""Endpoints prestataires (lecture seule)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Request
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from app.db.models import ProviderSyncLog
+from app.finance_adapters.clevercloud import sync_clevercloud as sync_cc_entries
+from app.finance_adapters.mistral import sync_mistral as sync_mistral_entries
+from app.finance_adapters.stripe import sync_stripe as sync_stripe_entries
+from app.providers.clevercloud import fetch_summary as fetch_clevercloud
+from app.providers.commercial import fetch_commercial_summary
+from app.providers.mistral import fetch_summary as fetch_mistral
+from app.providers.stripe import fetch_summary as fetch_stripe
+from app.security import current_session, require_session
+
+router = APIRouter(tags=["providers"])
+
+
+async def _record_sync(
+    services: object, provider: str, started: datetime, status: str, count: int, errors: list
+) -> None:
+    if services is None:
+        return
+    engine = getattr(services, "engine", None)
+    if engine is None:
+        return
+    try:
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+        async with factory() as session:
+            log = ProviderSyncLog(
+                provider=provider,
+                started_at=started,
+                finished_at=datetime.now(UTC),
+                status=status,
+                resources_count=count,
+                errors="; ".join(errors) if errors else None,
+                source="stripe_api",
+                last_success_at=datetime.now(UTC) if status == "success" else None,
+            )
+            session.add(log)
+            await session.commit()
+    except Exception:
+        pass
+
+
+@router.get("/api/providers/clevercloud")
+async def clevercloud(request: Request) -> dict:
+    await current_session(request)
+    require_session(request)
+    settings = request.app.state.settings
+    token = (
+        settings.clevercloud_api_token.get_secret_value()
+        if settings.clevercloud_api_token
+        else None
+    )
+    base = settings.clevercloud_api_base
+    if not token or not base:
+        return {
+            "connection": "not_configured",
+            "organisations": [],
+            "applications": [],
+            "addons": [],
+            "consumption": "unavailable",
+            "cost": "unavailable",
+            "billing": "unavailable",
+            "last_sync": None,
+            "errors": [],
+        }
+    return await fetch_clevercloud(token, base)
+
+
+@router.get("/api/providers/stripe")
+async def stripe_provider(request: Request) -> dict:
+    await current_session(request)
+    require_session(request)
+    settings = request.app.state.settings
+    services = request.app.state.services
+    token = (
+        settings.stripe_secret_key.get_secret_value()
+        if settings.stripe_secret_key
+        else None
+    )
+    started = datetime.now(UTC)
+    if not token:
+        await _record_sync(services, "stripe", started, "not_configured", 0, [])
+        return {
+            "connection": "not_configured",
+            "balance": {"available": [], "pending": []},
+            "payments": [],
+            "subscriptions": [],
+            "invoices": [],
+            "refunds": [],
+            "fees": [],
+            "last_sync": None,
+            "errors": [],
+        }
+    data = await fetch_stripe(token)
+    status = "success" if not data.get("errors") else "partial"
+    count = (
+        len(data.get("payments", []))
+        + len(data.get("subscriptions", []))
+        + len(data.get("invoices", []))
+        + len(data.get("refunds", []))
+        + len(data.get("fees", []))
+    )
+    await _record_sync(services, "stripe", started, status, count, data.get("errors", []))
+    return data
+
+
+@router.get("/api/admin/stripe/overview")
+async def stripe_overview(request: Request) -> dict:
+    return await stripe_provider(request)
+
+
+@router.get("/api/admin/stripe/payments")
+async def stripe_payments(request: Request) -> dict:
+    data = await stripe_provider(request)
+    return {"payments": data.get("payments", [])}
+
+
+@router.get("/api/providers/mistral")
+async def mistral_provider(request: Request) -> dict:
+    await current_session(request)
+    require_session(request)
+    settings = request.app.state.settings
+    services = request.app.state.services
+    token = (
+        settings.mistral_api_key.get_secret_value()
+        if settings.mistral_api_key
+        else None
+    )
+    started = datetime.now(UTC)
+    if not token:
+        await _record_sync(services, "mistral", started, "not_configured", 0, [])
+        return {
+            "connection": "not_configured",
+            "admin_connection": "not_configured",
+            "models": [],
+            "admin_usage": None,
+            "spend_limit": None,
+            "rate_limit": None,
+            "admin_errors": [],
+            "errors": [],
+            "last_sync": None,
+        }
+    admin_key = (
+        settings.mistral_admin_api_key.get_secret_value()
+        if settings.mistral_admin_api_key
+        else None
+    )
+    data = await fetch_mistral(token, admin_key)
+    status = "success" if not data.get("errors") and not data.get("admin_errors") else "partial"
+    if data.get("connection") == "error":
+        status = "error"
+    count = len(data.get("models", []))
+    errors = data.get("errors", []) + data.get("admin_errors", [])
+    await _record_sync(services, "mistral", started, status, count, errors)
+    return data
+
+
+@router.post("/api/finance/sync/stripe")
+async def finance_sync_stripe(request: Request) -> dict:
+    await current_session(request)
+    require_session(request)
+    settings = request.app.state.settings
+    services = request.app.state.services
+    token = (
+        settings.stripe_secret_key.get_secret_value()
+        if settings.stripe_secret_key
+        else None
+    )
+    started = datetime.now(UTC)
+    if not token or services is None or getattr(services, "engine", None) is None:
+        return {"status": "not_configured", "created_or_updated": 0, "errors": []}
+    try:
+        data = await fetch_stripe(token)
+    except Exception as exc:
+        await _record_sync(services, "stripe", started, "error", 0, [type(exc).__name__])
+        return {"status": "error", "created_or_updated": 0, "errors": [type(exc).__name__]}
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    factory = async_sessionmaker(services.engine, expire_on_commit=False)
+    async with factory() as session:
+        result = await sync_stripe_entries(session, data)
+    status = "success" if not data.get("errors") else "partial"
+    errors = data.get("errors", [])
+    count = result.get("created_or_updated", 0)
+    await _record_sync(services, "stripe", started, status, count, errors)
+@router.post("/api/finance/sync/clevercloud")
+async def finance_sync_clevercloud(request: Request) -> dict:
+    await current_session(request)
+    require_session(request)
+    settings = request.app.state.settings
+    services = request.app.state.services
+    token = (
+        settings.clevercloud_api_token.get_secret_value()
+        if settings.clevercloud_api_token
+        else None
+    )
+    base = settings.clevercloud_api_base
+    started = datetime.now(UTC)
+    if not token or not base or services is None or getattr(services, "engine", None) is None:
+        return {"status": "not_configured", "created_or_updated": 0, "errors": []}
+    from app.providers.clevercloud import fetch_invoices
+
+    try:
+        invoices = await fetch_invoices(token, base)
+    except Exception as exc:
+        await _record_sync(services, "clevercloud", started, "error", 0, [type(exc).__name__])
+        return {"status": "error", "created_or_updated": 0, "errors": [type(exc).__name__]}
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    factory = async_sessionmaker(services.engine, expire_on_commit=False)
+    async with factory() as session:
+        result = await sync_cc_entries(session, invoices)
+    count = result.get("created_or_updated", 0)
+    status = "success"
+    await _record_sync(services, "clevercloud", started, status, count, [])
+    return {"status": status, "created_or_updated": count, "errors": []}
+
+
+@router.post("/api/finance/sync/mistral")
+async def finance_sync_mistral(request: Request) -> dict:
+    await current_session(request)
+    require_session(request)
+    settings = request.app.state.settings
+    services = request.app.state.services
+    token = (
+        settings.mistral_api_key.get_secret_value()
+        if settings.mistral_api_key
+        else None
+    )
+    started = datetime.now(UTC)
+    if not token or services is None or getattr(services, "engine", None) is None:
+        return {"status": "not_configured", "created_or_updated": 0, "errors": []}
+    admin_key = (
+        settings.mistral_admin_api_key.get_secret_value()
+        if settings.mistral_admin_api_key
+        else None
+    )
+    try:
+        data = await fetch_mistral(token, admin_key)
+    except Exception as exc:
+        await _record_sync(services, "mistral", started, "error", 0, [type(exc).__name__])
+        return {"status": "error", "created_or_updated": 0, "errors": [type(exc).__name__]}
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    factory = async_sessionmaker(services.engine, expire_on_commit=False)
+    async with factory() as session:
+        result = await sync_mistral_entries(session, data)
+    count = result.get("created_or_updated", 0)
+    status = "success" if not data.get("errors") and not data.get("admin_errors") else "partial"
+    errors = data.get("errors", []) + data.get("admin_errors", [])
+    await _record_sync(services, "mistral", started, status, count, errors)
+@router.get("/api/commercial/summary")
+async def commercial_summary(request: Request) -> dict:
+    await current_session(request)
+    require_session(request)
+    settings = request.app.state.settings
+    base = settings.agent_btp_api_url
+    key = settings.agent_btp_api_key.get_secret_value() if settings.agent_btp_api_key else None
+    if not base or not key:
+        return {"connection": "not_configured", "errors": []}
+    return await fetch_commercial_summary(base, key)
+
+
+@router.get("/api/admin/stripe/subscriptions")
+async def stripe_subscriptions(request: Request) -> dict:
+    data = await stripe_provider(request)
+    return {"subscriptions": data.get("subscriptions", [])}
+    data = await stripe_provider(request)
+    return {"subscriptions": data.get("subscriptions", [])}
+    data = await stripe_provider(request)
+    return {"subscriptions": data.get("subscriptions", [])}

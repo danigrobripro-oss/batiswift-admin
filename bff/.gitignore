@@ -1,0 +1,42 @@
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Caches Python et outils
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Couverture et rapports
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Journaux et fichiers temporaires
+*.log
+logs/
+*.tmp
+*.bak
+
+# Données locales (justificatifs, exports)
+storage/
+
+# Artefacts de récupération hors-ligne des dépendances (poste sans accès PyPI)
+.wheels/
+.wheels-verified/
+.tmp/
+
+# Système
+.DS_Store
+Thumbs.db
+desktop.ini

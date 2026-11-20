@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BâtiSwift Admin - Cockpit</title>
+  <link rel="stylesheet" href="/css/cockpit.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#cockpit" aria-label="BâtiSwift Admin">
+        <span class="brand-mark">BS</span>
+        <span><strong>BâtiSwift</strong><small>Administration</small></span>
+      </a>
+      <nav class="nav" aria-label="Navigation principale">
+        <a class="active" href="#cockpit"><span>⌂</span> Cockpit</a>
+        <a href="#financial"><span>€</span> Pilotage financier</a>
+        <a href="#commercial"><span>◫</span> Activité commerciale</a>
+        <a href="#providers"><span>◇</span> Fournisseurs</a>
+        <a href="#infrastructure"><span>⌁</span> Infrastructure</a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="security-state"><strong>Session MFA</strong><span id="session-email">Vérification en cours</span></div>
+        <button id="logout-btn" type="button">Se déconnecter</button>
+      </div>
+    </aside>
+
+    <main id="cockpit">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">BâtiSwift · Direction</p>
+          <h1>Cockpit de pilotage</h1>
+        </div>
+        <div class="topbar-actions">
+          <div class="updated">Dernière mise à jour <strong id="updated-at">—</strong></div>
+          <button id="refresh-btn" type="button">Actualiser</button>
+        </div>
+      </header>
+
+      <section class="notice" id="data-notice">
+        <strong>Données à relier</strong>
+        <span>Les sources métier ne sont pas encore connectées. Cette vue n'affiche aucun chiffre simulé.</span>
+      </section>
+
+      <section id="financial" class="domain">
+        <div class="section-heading">
+          <div><p class="eyebrow">Performance</p><h2>Pilotage financier</h2></div>
+          <span class="status-pill">Reporting · Vérification · Calcul</span>
+        </div>
+        <div class="metric-grid" id="financial-grid"></div>
+      </section>
+
+      <section class="two-columns">
+        <article id="commercial" class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">Marché</p><h2>Activité commerciale</h2></div></div>
+          <div class="metric-grid compact" id="commercial-grid"></div>
+        </article>
+
+        <article id="infrastructure" class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">Technique</p><h2>Infrastructure</h2></div></div>
+          <div id="infrastructure-summary" class="health-list"></div>
+        </article>
+      </section>
+
+      <section id="providers" class="domain">
+        <div class="section-heading">
+          <div><p class="eyebrow">Écosystème</p><h2>Fournisseurs</h2></div>
+          <span class="status-pill neutral">Connexion via variables configurées</span>
+        </div>
+        <div class="provider-grid" id="provider-grid"></div>
+      </section>
+
+      <section class="panel agent-panel">
+        <div class="panel-heading"><div><p class="eyebrow">Automatisation encadrée</p><h2>Agent IA</h2></div></div>
+        <div id="agent-summary"></div>
+      </section>
+    </main>
+  </div>
+
+  <template id="metric-template">
+    <article class="metric-card">
+      <div class="metric-label"></div>
+      <div class="metric-value">—</div>
+      <div class="metric-status"></div>
+    </article>
+  </template>
+
+  <script src="/js/cockpit.js"></script>
+</body>
+</html>
