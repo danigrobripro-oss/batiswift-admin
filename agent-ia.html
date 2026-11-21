@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BâtiSwift Admin — Agent IA</title>
+  <link rel="stylesheet" href="/css/cockpit.css">
+  <style>
+    .agent-layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; }
+    .chat-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; display: flex; flex-direction: column; min-height: 520px; }
+    .chat-header { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+    .chat-header h2 { margin: 0; font-size: 16px; }
+    .model-selector { font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; color: var(--ink); background: var(--background); cursor: pointer; }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .msg { max-width: 80%; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.55; }
+    .msg-user { background: var(--violet); color: #fff; align-self: flex-end; border-radius: 12px 12px 4px 12px; }
+    .msg-agent { background: var(--background); border: 1px solid var(--line); align-self: flex-start; border-radius: 12px 12px 12px 4px; }
+    .msg-system { background: #fdf8ff; border: 1px solid #ddd5f1; color: #4f3c72; font-size: 11px; align-self: center; border-radius: 10px; max-width: 100%; }
+    .msg-time { font-size: 10px; opacity: .6; margin-top: 4px; }
+    .chat-footer { padding: 14px 16px; border-top: 1px solid var(--line); display: flex; gap: 10px; }
+    .chat-input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font: inherit; font-size: 13px; resize: none; color: var(--ink); background: var(--background); }
+    .chat-input:focus { outline: 2px solid var(--violet); outline-offset: 1px; }
+    .send-btn { border: 0; border-radius: 10px; background: var(--violet); color: #fff; padding: 10px 18px; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .send-btn:disabled { opacity: .5; cursor: default; }
+    .side-panel { display: flex; flex-direction: column; gap: 12px; }
+    .info-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+    .info-panel h3 { margin: 0 0 14px; font-size: 14px; }
+    .info-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+    .info-row:last-child { border: 0; }
+    .info-row span:first-child { color: var(--muted); }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+    .dot-green { background: var(--success); }
+    .dot-orange { background: #e08c16; }
+    .dot-grey { background: #aaa; }
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item { background: var(--background); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 11px; cursor: pointer; }
+    .history-item:hover { border-color: var(--violet); }
+    .history-item strong { display: block; color: var(--ink); margin-bottom: 3px; font-size: 12px; }
+    .history-item span { color: var(--muted); }
+    .caution-box { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 14px; font-size: 11px; color: #9a3412; }
+    .caution-box strong { display: block; margin-bottom: 4px; }
+    @media (max-width: 1050px) { .agent-layout { grid-template-columns: 1fr; } .side-panel { order: -1; display: grid; grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 640px) { .side-panel { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/index.html" aria-label="BâtiSwift Admin">
+      <span class="brand-mark">BS</span>
+      <span><strong>BâtiSwift</strong><small>Administration</small></span>
+    </a>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="/index.html"><span>⌂</span> Cockpit</a>
+      <a href="/finances.html"><span>€</span> Pilotage financier</a>
+      <a href="/prestataires.html"><span>◇</span> Fournisseurs</a>
+      <a class="active" href="/agent-ia.html"><span>✦</span> Agent IA</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="security-state"><strong>Session MFA</strong><span id="session-email">Vérification…</span></div>
+      <button id="logout-btn" type="button">Se déconnecter</button>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">BâtiSwift · Automatisation encadrée</p>
+        <h1>Agent IA</h1>
+      </div>
+      <div class="topbar-actions">
+        <div class="updated">Mode actuel <strong id="agent-mode">—</strong></div>
+      </div>
+    </header>
+
+    <div class="agent-layout">
+      <!-- Chat -->
+      <div class="chat-panel">
+        <div class="chat-header">
+          <h2>Interface de pilotage</h2>
+          <select class="model-selector" id="model-selector">
+            <option value="mistral-small-latest">Mistral Small (défaut)</option>
+            <option value="mistral-medium-latest">Mistral Medium</option>
+            <option value="open-mistral-nemo">Mistral Nemo</option>
+          </select>
+        </div>
+        <div class="chat-messages" id="chat-messages">
+          <div class="msg msg-system">
+            <strong>⚠ Mode observateur activé</strong><br>
+            L'agent IA est en lecture seule. Aucune action automatique n'est déclenchée. Les analyses sont uniquement à la demande.
+          </div>
+        </div>
+        <div class="chat-footer">
+          <textarea class="chat-input" id="chat-input" rows="2" placeholder="Poser une question ou demander une analyse…" aria-label="Message à l'agent"></textarea>
+          <button class="send-btn" id="send-btn" type="button">Envoyer</button>
+        </div>
+      </div>
+
+      <!-- Panneau latéral -->
+      <div class="side-panel">
+        <!-- Statut -->
+        <div class="info-panel">
+          <h3>Statut de l'agent</h3>
+          <div class="info-row"><span>Mode</span><span id="status-mode"><span class="status-dot dot-grey"></span>—</span></div>
+          <div class="info-row"><span>Modèle connecté</span><span id="status-model">—</span></div>
+          <div class="info-row"><span>Analyses réalisées</span><span id="status-analyses">—</span></div>
+          <div class="info-row"><span>Événements actifs</span><span id="status-events">—</span></div>
+        </div>
+
+        <!-- Alertes -->
+        <div class="info-panel">
+          <h3>Alertes actives</h3>
+          <div id="events-list" style="color:var(--muted);font-size:12px">Aucune alerte.</div>
+        </div>
+
+        <!-- Historique analyses -->
+        <div class="info-panel">
+          <h3>Dernières analyses</h3>
+          <div class="history-list" id="history-list">
+            <div style="color:var(--muted);font-size:12px">Aucune analyse.</div>
+          </div>
+        </div>
+
+        <!-- Avertissement -->
+        <div class="caution-box">
+          <strong>⚠ Déclenchement manuel uniquement</strong>
+          L'agent n'envoie aucune requête IA automatiquement. Chaque analyse est initiée par un administrateur. Aucune donnée client n'est transmise sans consentement explicite.
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const API_BASE = (() => {
+  const configured = localStorage.getItem("BATISWIFT_BFF_URL");
+  if (configured) return configured.replace(/\/$/, "");
+  return window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:8001" : window.location.origin;
+})();
+
+function escapeHtml(v) {
+  return String(v ?? "").replace(/[&<>'"]/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#039;", '"': "&quot;" }[c]));
+}
+
+function fmtTime(iso) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleString("fr-FR");
+}
+
+async function api(path, options = {}) {
+  const r = await fetch(`${API_BASE}${path}`, { credentials: "include", cache: "no-store", ...options });
+  if (r.status === 401) { window.location.assign(`${API_BASE}/auth/login?next=${encodeURIComponent("/agent-ia.html")}`); return null; }
+  if (!r.ok) throw new Error(`Erreur API ${r.status}`);
+  return r.status === 204 ? null : r.json();
+}
+
+const analyses = [];
+
+function appendMsg(text, type = "agent") {
+  const container = document.getElementById("chat-messages");
+  const div = document.createElement("div");
+  div.className = `msg msg-${type}`;
+  div.innerHTML = `${escapeHtml(text)}<div class="msg-time">${new Date().toLocaleTimeString("fr-FR")}</div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function updateStatus(status) {
+  if (!status) return;
+  document.getElementById("agent-mode").textContent = status.mode || "—";
+  document.getElementById("status-analyses").textContent = status.analyses_count ?? "—";
+  document.getElementById("status-events").textContent = status.events_count ?? "—";
+  const modeEl = document.getElementById("status-mode");
+  const dotCls = status.mode === "observer" ? "dot-orange" : "dot-green";
+  modeEl.innerHTML = `<span class="status-dot ${dotCls}"></span>${escapeHtml(status.mode || "—")}`;
+  document.getElementById("status-model").textContent = status.model_integrated ? "Connecté" : "Non connecté";
+}
+
+function updateEvents(evts) {
+  const el = document.getElementById("events-list");
+  if (!evts || evts.length === 0) {
+    el.innerHTML = `<div style="color:var(--muted);font-size:12px">Aucune alerte.</div>`;
+    return;
+  }
+  el.innerHTML = evts.map(e => `
+    <div class="info-row">
+      <span>${escapeHtml(e.kind)}</span>
+      <span style="color:${e.severity === 'critical' ? '#c0392b' : '#e08c16'}">${escapeHtml(e.message.substring(0, 40))}</span>
+    </div>`).join("");
+}
+
+function updateHistory() {
+  const el = document.getElementById("history-list");
+  if (analyses.length === 0) {
+    el.innerHTML = `<div style="color:var(--muted);font-size:12px">Aucune analyse.</div>`;
+    return;
+  }
+  el.innerHTML = analyses.slice(-5).reverse().map(a => `
+    <div class="history-item">
+      <strong>${escapeHtml(a.status)} — ${escapeHtml(a.provider || "")}</strong>
+      <span>${fmtTime(a.created_at)}</span>
+    </div>`).join("");
+}
+
+async function loadStatus() {
+  try {
+    const me = await api("/api/me");
+    if (!me) return;
+    document.getElementById("session-email").textContent = me.email;
+
+    const [status, events] = await Promise.allSettled([
+      api("/api/agent/status"),
+      api("/api/agent/events"),
+    ]);
+    if (status.status === "fulfilled") updateStatus(status.value);
+    if (events.status === "fulfilled") updateEvents(events.value?.events);
+  } catch (err) {
+    appendMsg(`Erreur de chargement : ${err.message}`, "system");
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById("chat-input");
+  const btn = document.getElementById("send-btn");
+  const text = input.value.trim();
+  if (!text) return;
+
+  appendMsg(text, "user");
+  input.value = "";
+  btn.disabled = true;
+
+  try {
+    // On utilise /api/agent/analyze — appel manuel uniquement
+    const model = document.getElementById("model-selector").value;
+    const result = await api("/api/agent/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: text, model }),
+    });
+    if (!result) return;
+
+    analyses.push(result);
+    updateHistory();
+
+    if (result.status === "disabled") {
+      appendMsg(`⚠ Modèle IA non configuré — ${result.reason || "Clé API Mistral manquante."}`, "agent");
+    } else if (result.status === "ready") {
+      appendMsg(`✓ Agent prêt (${result.provider || "—"} / ${result.model || "—"}). La réponse complète nécessite une intégration Mistral active. Clé manquante ou non connectée en environnement local.`, "agent");
+    } else {
+      appendMsg(JSON.stringify(result, null, 2), "agent");
+    }
+
+    // Refresh status
+    const status = await api("/api/agent/status");
+    updateStatus(status);
+  } catch (err) {
+    appendMsg(`Erreur : ${err.message}`, "system");
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+}
+
+document.getElementById("send-btn").addEventListener("click", sendMessage);
+document.getElementById("chat-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+document.getElementById("logout-btn").addEventListener("click", async () => {
+  const csrfCookie = document.cookie.split("; ").find(item => ["__Host-bsadmin_csrf", "bsadmin_csrf"].includes(item.split("=")[0]));
+  const csrfToken = csrfCookie ? decodeURIComponent(csrfCookie.split("=")[1]) : "";
+  await api("/auth/logout", { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {} });
+  window.location.assign(`${API_BASE}/auth/login`);
+});
+
+loadStatus();
+</script>
+</body>
+</html>

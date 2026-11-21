@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BâtiSwift Admin — Fournisseurs</title>
+  <link rel="stylesheet" href="/css/cockpit.css">
+  <style>
+    .providers-full-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .prov-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+    .prov-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+    .prov-card-title { display: flex; align-items: center; gap: 10px; }
+    .prov-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; flex-shrink: 0; }
+    .prov-name { font-size: 15px; font-weight: 700; margin: 0; }
+    .prov-category { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+    .conn-badge { border-radius: 999px; padding: 4px 10px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+    .conn-ok { background: #dcfce7; color: #166534; }
+    .conn-nc { background: #f1f5f9; color: #475569; }
+    .conn-err { background: #fee2e2; color: #991b1b; }
+    .conn-partial { background: #fff7ed; color: #9a3412; }
+    .prov-dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 16px; font-size: 12px; margin-bottom: 14px; }
+    .prov-dl dt { color: var(--muted); }
+    .prov-dl dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+    .prov-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .prov-link { display: inline-flex; align-items: center; gap: 5px; color: var(--violet); font-size: 11px; text-decoration: none; }
+    .prov-link:hover { text-decoration: underline; }
+    .prov-sync-btn { border: 1px solid var(--violet); border-radius: 8px; background: transparent; color: var(--violet); padding: 6px 12px; font-size: 11px; cursor: pointer; }
+    .prov-sync-btn:disabled { opacity: .5; cursor: default; }
+    .detail-list { margin: 10px 0 0; padding: 0; list-style: none; }
+    .detail-list li { font-size: 11px; color: var(--muted); padding: 3px 0; border-bottom: 1px solid var(--line); }
+    .detail-list li:last-child { border: 0; }
+    .detail-key { color: var(--ink); font-weight: 500; margin-right: 4px; }
+    @media (max-width: 1100px) { .providers-full-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 680px) { .providers-full-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/index.html" aria-label="BâtiSwift Admin">
+      <span class="brand-mark">BS</span>
+      <span><strong>BâtiSwift</strong><small>Administration</small></span>
+    </a>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="/index.html"><span>⌂</span> Cockpit</a>
+      <a href="/finances.html"><span>€</span> Pilotage financier</a>
+      <a class="active" href="/prestataires.html"><span>◇</span> Fournisseurs</a>
+      <a href="/agent-ia.html"><span>✦</span> Agent IA</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="security-state"><strong>Session MFA</strong><span id="session-email">Vérification…</span></div>
+      <button id="logout-btn" type="button">Se déconnecter</button>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">BâtiSwift · Écosystème</p>
+        <h1>Fournisseurs</h1>
+      </div>
+      <div class="topbar-actions">
+        <div class="updated">Dernière lecture <strong id="updated-at">—</strong></div>
+        <button class="topbar-actions button" id="refresh-btn" type="button" style="border:0;border-radius:9px;background:var(--violet);color:#fff;padding:11px 15px;cursor:pointer">Actualiser</button>
+      </div>
+    </header>
+
+    <section class="notice" id="data-notice">
+      <strong>Connexion via variables d'environnement</strong>
+      <span>Les données sont lues en temps réel via les API fournisseurs. Les connexions non configurées indiquent une clé manquante.</span>
+    </section>
+
+    <div class="providers-full-grid" id="providers-grid">
+      <!-- injecté dynamiquement -->
+      <div style="color:var(--muted);font-size:13px;padding:24px;grid-column:1/-1;text-align:center">Chargement…</div>
+    </div>
+  </main>
+</div>
+
+<script>
+const API_BASE = (() => {
+  const configured = localStorage.getItem("BATISWIFT_BFF_URL");
+  if (configured) return configured.replace(/\/$/, "");
+  return window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:8001" : window.location.origin;
+})();
+
+function escapeHtml(v) {
+  return String(v ?? "").replace(/[&<>'"]/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#039;", '"': "&quot;" }[c]));
+}
+
+function connBadge(status) {
+  const map = { configured: ["ok", "Connecté"], not_configured: ["nc", "Non configuré"], error: ["err", "Erreur"], partial: ["partial", "Partiel"], success: ["ok", "OK"], unavailable: ["nc", "Indisponible"] };
+  const [cls, label] = map[status] || ["nc", status];
+  return `<span class="conn-badge conn-${cls}">${escapeHtml(label)}</span>`;
+}
+
+function fmtDate(ts) {
+  if (!ts) return "—";
+  return new Date(typeof ts === "number" ? ts * 1000 : ts).toLocaleString("fr-FR");
+}
+
+const PROVIDERS_META = [
+  {
+    id: "clever_cloud", name: "Clever Cloud", icon: "☁", iconBg: "#e8f4ff", category: "Infrastructure",
+    consoleUrl: "https://console.clever-cloud.com/", apiKey: "CLEVERCLOUD_API_TOKEN",
+    endpoint: "/api/providers/clevercloud",
+    renderData: (d) => ({
+      rows: [
+        ["Connexion", connBadge(d.connection)],
+        ["Consommation", escapeHtml(d.consumption || "—")],
+        ["Coûts", escapeHtml(d.cost || "—")],
+        ["Facturation", escapeHtml(d.billing || "—")],
+        ["Dernière synchro.", fmtDate(d.last_sync)],
+      ],
+      details: (d.organisations || []).map(o => `<li><span class="detail-key">Org.</span>${escapeHtml(o.name || o.id)}</li>`)
+        .concat((d.applications || []).map(a => `<li><span class="detail-key">App</span>${escapeHtml(a.name || a.id)} — ${escapeHtml(a.status || "")}</li>`))
+        .concat((d.addons || []).map(a => `<li><span class="detail-key">Add-on</span>${escapeHtml(a.name || a.id)}</li>`)),
+    }),
+  },
+  {
+    id: "stripe", name: "Stripe", icon: "⚡", iconBg: "#f0f0ff", category: "Paiements",
+    consoleUrl: "https://dashboard.stripe.com/", apiKey: "STRIPE_SECRET_KEY",
+    endpoint: "/api/providers/stripe",
+    renderData: (d) => ({
+      rows: [
+        ["Connexion", connBadge(d.connection)],
+        ["Paiements", escapeHtml(String(d.payments?.length ?? "—"))],
+        ["Abonnements", escapeHtml(String(d.subscriptions?.length ?? "—"))],
+        ["Remboursements", escapeHtml(String(d.refunds?.length ?? "—"))],
+        ["Dernière synchro.", fmtDate(d.last_sync)],
+      ],
+      details: (d.errors || []).map(e => `<li style="color:#c0392b"><span class="detail-key">Erreur</span>${escapeHtml(e)}</li>`),
+    }),
+  },
+  {
+    id: "mistral", name: "Mistral AI", icon: "✦", iconBg: "#fdf4ff", category: "Intelligence artificielle",
+    consoleUrl: "https://console.mistral.ai/", apiKey: "MISTRAL_API_KEY",
+    endpoint: "/api/providers/mistral",
+    renderData: (d) => ({
+      rows: [
+        ["Connexion API", connBadge(d.connection)],
+        ["Admin API", connBadge(d.admin_connection)],
+        ["Modèles disponibles", escapeHtml(String(d.models?.length ?? "—"))],
+        ["Consommation (admin)", d.admin_usage != null ? escapeHtml(JSON.stringify(d.admin_usage)) : "—"],
+        ["Dernière synchro.", fmtDate(d.last_sync)],
+      ],
+      details: (d.models || []).slice(0, 5).map(m => `<li><span class="detail-key">Modèle</span>${escapeHtml(m.id || m)}</li>`)
+        .concat((d.errors || []).map(e => `<li style="color:#c0392b"><span class="detail-key">Erreur</span>${escapeHtml(e)}</li>`)),
+    }),
+  },
+  {
+    id: "agent_btp", name: "Agent BTP (Render)", icon: "⬡", iconBg: "#f0fdf4", category: "Backend Marketplace",
+    consoleUrl: "https://dashboard.render.com/", apiKey: "AGENT_BTP_API_KEY",
+    endpoint: "/api/commercial/summary",
+    renderData: (d) => ({
+      rows: [
+        ["Connexion", connBadge(d.connection || (d.artisans != null ? "configured" : "not_configured"))],
+        ["Artisans", escapeHtml(String(d.artisans ?? "—"))],
+        ["Clients", escapeHtml(String(d.customers ?? "—"))],
+        ["Leads disponibles", escapeHtml(String(d.leads_available ?? "—"))],
+        ["Leads vendus", escapeHtml(String(d.leads_sold ?? "—"))],
+      ],
+      details: (d.errors || []).map(e => `<li style="color:#c0392b"><span class="detail-key">Erreur</span>${escapeHtml(e)}</li>`),
+    }),
+  },
+  {
+    id: "brevo", name: "Brevo (Emails)", icon: "✉", iconBg: "#fff7ed", category: "Communication",
+    consoleUrl: "https://app.brevo.com/", apiKey: "BREVO_API_KEY",
+    endpoint: null,
+    renderData: null,
+  },
+  {
+    id: "github", name: "GitHub", icon: "⑂", iconBg: "#f6f8fa", category: "Code source",
+    consoleUrl: "https://github.com/danigrobripro-oss", apiKey: null,
+    endpoint: null,
+    renderData: null,
+  },
+];
+
+async function api(path, options = {}) {
+  const r = await fetch(`${API_BASE}${path}`, { credentials: "include", cache: "no-store", ...options });
+  if (r.status === 401) { window.location.assign(`${API_BASE}/auth/login?next=${encodeURIComponent("/prestataires.html")}`); return null; }
+  if (!r.ok) throw new Error(`Erreur API ${r.status} sur ${path}`);
+  return r.status === 204 ? null : r.json();
+}
+
+function buildCard(meta, data, error) {
+  const conn = data ? (data.connection || (data.artisans != null ? "configured" : (meta.endpoint ? "configured" : "not_configured"))) : (error ? "error" : "not_configured");
+  let rows = [];
+  let details = [];
+  if (data && meta.renderData) {
+    const r = meta.renderData(data);
+    rows = r.rows || [];
+    details = r.details || [];
+  } else if (!meta.endpoint) {
+    rows = [["Connexion", connBadge("not_configured")], ["Variable requise", `<code>${escapeHtml(meta.apiKey || "—")}</code>`]];
+  } else if (error) {
+    rows = [["Connexion", connBadge("error")], ["Erreur", escapeHtml(error)]];
+  }
+
+  return `
+    <div class="prov-card">
+      <div class="prov-card-header">
+        <div class="prov-card-title">
+          <div class="prov-icon" style="background:${escapeHtml(meta.iconBg)}">${escapeHtml(meta.icon)}</div>
+          <div>
+            <p class="prov-name">${escapeHtml(meta.name)}</p>
+            <p class="prov-category">${escapeHtml(meta.category)}</p>
+          </div>
+        </div>
+        ${connBadge(conn)}
+      </div>
+      <dl class="prov-dl">
+        ${rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${v}</dd>`).join("")}
+      </dl>
+      ${details.length ? `<ul class="detail-list">${details.join("")}</ul>` : ""}
+      <div class="prov-actions" style="margin-top:14px">
+        <a class="prov-link" href="${escapeHtml(meta.consoleUrl)}" target="_blank" rel="noopener noreferrer">↗ Console officielle</a>
+      </div>
+    </div>`;
+}
+
+async function loadProviders() {
+  const grid = document.getElementById("providers-grid");
+  try {
+    const me = await api("/api/me");
+    if (!me) return;
+    document.getElementById("session-email").textContent = me.email;
+
+    const results = await Promise.allSettled(
+      PROVIDERS_META.map(m => m.endpoint ? api(m.endpoint) : Promise.resolve(null))
+    );
+
+    grid.innerHTML = PROVIDERS_META.map((meta, i) => {
+      const r = results[i];
+      const data = r.status === "fulfilled" ? r.value : null;
+      const error = r.status === "rejected" ? String(r.reason?.message || r.reason) : null;
+      return buildCard(meta, data, error);
+    }).join("");
+
+    document.getElementById("updated-at").textContent = new Date().toLocaleString("fr-FR");
+  } catch (err) {
+    document.getElementById("data-notice").innerHTML = `<strong>Erreur</strong><span>${escapeHtml(err.message)}</span>`;
+    grid.innerHTML = "";
+  }
+}
+
+async function handleLogout() {
+  const csrfCookie = document.cookie.split("; ").find(item => ["__Host-bsadmin_csrf", "bsadmin_csrf"].includes(item.split("=")[0]));
+  const csrfToken = csrfCookie ? decodeURIComponent(csrfCookie.split("=")[1]) : "";
+  await api("/auth/logout", { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {} });
+  window.location.assign(`${API_BASE}/auth/login`);
+}
+
+document.getElementById("refresh-btn").addEventListener("click", loadProviders);
+document.getElementById("logout-btn").addEventListener("click", handleLogout);
+loadProviders();
+</script>
+</body>
+</html>

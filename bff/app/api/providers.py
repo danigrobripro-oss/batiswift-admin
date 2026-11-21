@@ -190,6 +190,9 @@ async def finance_sync_stripe(request: Request) -> dict:
     errors = data.get("errors", [])
     count = result.get("created_or_updated", 0)
     await _record_sync(services, "stripe", started, status, count, errors)
+    return {"status": status, "created_or_updated": count, "errors": errors}
+
+
 @router.post("/api/finance/sync/clevercloud")
 async def finance_sync_clevercloud(request: Request) -> dict:
     await current_session(request)
@@ -256,6 +259,9 @@ async def finance_sync_mistral(request: Request) -> dict:
     status = "success" if not data.get("errors") and not data.get("admin_errors") else "partial"
     errors = data.get("errors", []) + data.get("admin_errors", [])
     await _record_sync(services, "mistral", started, status, count, errors)
+    return {"status": status, "created_or_updated": count, "errors": errors}
+
+
 @router.get("/api/commercial/summary")
 async def commercial_summary(request: Request) -> dict:
     await current_session(request)
@@ -270,9 +276,5 @@ async def commercial_summary(request: Request) -> dict:
 
 @router.get("/api/admin/stripe/subscriptions")
 async def stripe_subscriptions(request: Request) -> dict:
-    data = await stripe_provider(request)
-    return {"subscriptions": data.get("subscriptions", [])}
-    data = await stripe_provider(request)
-    return {"subscriptions": data.get("subscriptions", [])}
     data = await stripe_provider(request)
     return {"subscriptions": data.get("subscriptions", [])}
