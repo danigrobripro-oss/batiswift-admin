@@ -161,9 +161,7 @@ async def test_duplicate_token_hash_is_rejected_then_recovers(context) -> None:
     with pytest.raises(IntegrityError):
         await store.create(replace(record, id=uuid.uuid4()))
 
-    other = await store.create(
-        replace(record, id=uuid.uuid4(), token_hash=sha256_hex("autre"))
-    )
+    other = await store.create(replace(record, id=uuid.uuid4(), token_hash=sha256_hex("autre")))
     assert other is None
 
 
@@ -181,4 +179,3 @@ async def test_rotate_on_revoked_session_returns_false(context) -> None:
     )
 
     assert rotated is False
-

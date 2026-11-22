@@ -85,8 +85,11 @@ async def test_expired_attempt_is_rejected() -> None:
     store = FakeAttemptStore()
     service = _service(store)
     start = await service.start()
-    late = LoginAttemptService(store, Settings(app_env="test", token_enc_key="k" * 40),
-                               clock=lambda: NOW + timedelta(minutes=6))
+    late = LoginAttemptService(
+        store,
+        Settings(app_env="test", token_enc_key="k" * 40),
+        clock=lambda: NOW + timedelta(minutes=6),
+    )
 
     assert await late.consume(start.attempt_id, start.state) is None
 

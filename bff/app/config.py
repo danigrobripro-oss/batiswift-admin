@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     bootstrap_allow_prod: bool = False
 
     allowed_hosts: str = ""
+    allowed_origins: str = ""
+
+    webauthn_rp_id: str = "localhost"
+    webauthn_rp_name: str = "BatiSwift Admin"
+    webauthn_origin: str = "http://localhost:8001"
 
     clevercloud_api_token: SecretStr | None = None
     clevercloud_api_base: str | None = None
@@ -140,6 +145,15 @@ class Settings(BaseSettings):
     @property
     def allowed_hosts_list(self) -> list[str]:
         return [host.strip() for host in self.allowed_hosts.split(",") if host.strip()]
+
+    @property
+    def allowed_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+
+    @property
+    def webauthn_origins_list(self) -> list[str]:
+        origins = [origin.strip() for origin in self.webauthn_origin.split(",") if origin.strip()]
+        return origins if origins else [self.webauthn_origin.strip()]
 
     @property
     def session_cookie_name(self) -> str:

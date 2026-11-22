@@ -120,9 +120,7 @@ async def test_previous_token_accepted_during_grace() -> None:
     raw, _ = await service.create(uuid.uuid4())
 
     await _service(store, now=NOW + timedelta(minutes=1, seconds=1)).resolve(raw)
-    context = await _service(
-        store, now=NOW + timedelta(minutes=1, seconds=10)
-    ).resolve(raw)
+    context = await _service(store, now=NOW + timedelta(minutes=1, seconds=10)).resolve(raw)
 
     assert context is not None
     assert context.new_token is None
@@ -135,9 +133,7 @@ async def test_previous_token_rejected_after_grace() -> None:
     raw, _ = await service.create(uuid.uuid4())
 
     await _service(store, now=NOW + timedelta(minutes=1, seconds=1)).resolve(raw)
-    context = await _service(
-        store, now=NOW + timedelta(minutes=1, seconds=62)
-    ).resolve(raw)
+    context = await _service(store, now=NOW + timedelta(minutes=1, seconds=62)).resolve(raw)
 
     assert context is None
 

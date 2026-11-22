@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BâtiSwift Admin — Sécurité & Passkeys</title>
+  <link rel="stylesheet" href="/css/cockpit.css">
+  <style>
+    .security-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 20px; }
+    .card-header-action { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .device-list { display: flex; flex-direction: column; gap: 12px; }
+    .device-card { background: var(--background); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; justify-content: space-between; align-items: center; }
+    .device-info { display: flex; align-items: center; gap: 14px; }
+    .device-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--violet-soft); color: var(--violet-dark); display: grid; place-items: center; font-size: 18px; }
+    .device-name { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+    .device-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .device-actions { display: flex; gap: 8px; }
+    .btn-sm { border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); padding: 6px 10px; font-size: 11px; cursor: pointer; }
+    .btn-sm:hover { border-color: var(--violet); }
+    .btn-danger { color: #dc2626; border-color: #fca5a5; background: #fff5f5; }
+    .btn-danger:hover { background: #fee2e2; border-color: #dc2626; }
+    .btn-primary { background: var(--violet); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-primary:hover { background: var(--violet-dark); }
+    .btn-primary:disabled, .btn-sm:disabled { opacity: .5; cursor: not-allowed; }
+    
+    .recovery-status-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+    .status-count { font-size: 32px; font-weight: 800; color: var(--violet); margin: 10px 0; }
+    .alert-box { padding: 12px 14px; border-radius: 10px; font-size: 12px; line-height: 1.45; margin-bottom: 16px; }
+    .alert-warning { background: #fffbeb; border: 1px solid #fef3c7; color: #92400e; }
+    .alert-info { background: #eff6ff; border: 1px solid #dbeafe; color: #1e40af; }
+    .alert-success { background: #ecfdf5; border: 1px solid #d1fae5; color: #065f46; }
+
+    /* Modal */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(4px); display: none; place-items: center; z-index: 1000; padding: 20px; }
+    .modal-backdrop.open { display: grid; }
+    .modal-box { background: var(--surface); border-radius: 16px; width: 100%; max-width: 520px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,.2); border: 1px solid var(--line); }
+    .modal-title { font-size: 18px; font-weight: 700; margin: 0 0 10px; }
+    .modal-desc { font-size: 12px; color: var(--muted); margin-bottom: 20px; line-height: 1.5; }
+    .codes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: var(--background); padding: 16px; border-radius: 10px; font-family: monospace; font-size: 14px; font-weight: 700; margin-bottom: 20px; border: 1px dashed var(--line); }
+    .code-item { padding: 6px; text-align: center; background: var(--surface); border-radius: 6px; border: 1px solid var(--line); letter-spacing: 1px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+    .tag-badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+    .tag-primary { background: var(--violet-soft); color: var(--violet-dark); }
+    .tag-sync { background: #dcfce7; color: #166534; }
+
+    @media (max-width: 960px) {
+      .security-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/index.html" aria-label="BâtiSwift Admin">
+        <span class="brand-mark">BS</span>
+        <span><strong>BâtiSwift</strong><small>Administration</small></span>
+      </a>
+      <nav class="nav" aria-label="Navigation principale">
+        <a href="/index.html"><span>⌂</span> Cockpit</a>
+        <a href="/finances.html"><span>€</span> Pilotage financier</a>
+        <a href="/prestataires.html"><span>◇</span> Fournisseurs</a>
+        <a href="/agent-ia.html"><span>✦</span> Agent IA</a>
+        <a class="active" href="/securite.html"><span>🛡</span> Sécurité</a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="security-state"><strong>Session MFA</strong><span id="session-email">Vérification en cours…</span></div>
+        <button id="logout-btn" type="button">Se déconnecter</button>
+      </div>
+    </aside>
+
+    <main id="security-content">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">BâtiSwift · Sécurité & Contrôle d'accès</p>
+          <h1>Passkeys & Récupération</h1>
+        </div>
+        <div class="topbar-actions">
+          <div class="updated">Dernière vérification <strong id="updated-at">—</strong></div>
+          <button id="refresh-btn" type="button">Actualiser</button>
+        </div>
+      </header>
+
+      <section class="notice" id="security-banner">
+        <strong>Authentification FIDO2 / WebAuthn</strong>
+        <span>Toutes les clés privées résident exclusivement sur vos appareils sécurisés. Aucune donnée biométrique n'est transmise ni stockée sur nos serveurs.</span>
+      </section>
+
+      <div class="security-grid">
+        <!-- Colonne Appareils / Passkeys -->
+        <div class="panel">
+          <div class="card-header-action">
+            <div>
+              <p class="eyebrow">Dispositifs de confiance</p>
+              <h2>Appareils enregistrés</h2>
+            </div>
+            <button id="add-device-btn" class="btn-primary" type="button">+ Ajouter une passkey</button>
+          </div>
+          <p style="font-size: 12px; color: var(--muted); margin-bottom: 16px;">
+            Enregistrez plusieurs appareils (ordinateur portable, smartphone, clé matérielle) pour éviter tout blocage d'accès.
+          </p>
+          <div id="devices-container" class="device-list">
+            <div style="padding: 24px; text-align: center; color: var(--muted); font-size: 12px;">Chargement des passkeys…</div>
+          </div>
+        </div>
+
+        <!-- Colonne Codes de récupération -->
+        <div>
+          <div class="recovery-status-card">
+            <p class="eyebrow">Secours d'urgence</p>
+            <h2>Codes de récupération</h2>
+            <div class="status-count" id="active-codes-count">—</div>
+            <p style="font-size: 12px; color: var(--muted); margin-bottom: 16px;">
+              Codes de secours à usage unique pour vous connecter si vous perdez tous vos appareils.
+            </p>
+
+            <div id="codes-alert" class="alert-box alert-info">
+              Chargement de l'état des codes de secours…
+            </div>
+
+            <button id="generate-codes-btn" class="btn-primary" style="width: 100%;" type="button">
+              Générer de nouveaux codes de secours
+            </button>
+          </div>
+
+          <div class="panel" style="background: #fafafc;">
+            <p class="eyebrow">Procédure d'urgence</p>
+            <h3 style="font-size: 14px; margin: 0 0 8px;">Récupération administrative</h3>
+            <p style="font-size: 11px; color: var(--muted); line-height: 1.5; margin-bottom: 10px;">
+              En cas de perte simultanée de toutes vos passkeys et de vos codes de secours, aucun contournement par bouton n'est autorisé en ligne.
+            </p>
+            <p style="font-size: 11px; color: var(--muted); line-height: 1.5;">
+              Une procédure CLI en deux étapes avec vérification physique d'identité doit être exécutée directement par les administrateurs système du serveur :
+              <code style="display: block; background: #e8e7ed; padding: 6px; border-radius: 6px; margin-top: 6px; font-size: 10px; word-break: break-all;">
+                python -m app.cli initiate-recovery --email [votre_email]<br>
+                python -m app.cli confirm-recovery --email [votre_email] --ticket [TICKET] --verified-by [agent_securite] --verification-method in_person_id_document --attest-identity-verified
+              </code>
+            </p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Affichage des codes générés -->
+  <div id="modal-codes" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 class="modal-title">Vos 10 codes de secours</h3>
+      <p class="modal-desc">
+        <strong>Attention :</strong> Ces codes ne seront affichés <strong>qu'une seule fois</strong>. Téléchargez-les ou copiez-les dès maintenant en lieu sûr.
+      </p>
+      <div id="generated-codes-list" class="codes-grid"></div>
+      <div class="modal-actions">
+        <button id="copy-codes-btn" class="btn-sm" type="button">Copier tout</button>
+        <button id="download-codes-btn" class="btn-sm" type="button">Télécharger (.txt)</button>
+        <button id="print-codes-btn" class="btn-sm" type="button">Imprimer</button>
+        <button id="close-codes-modal-btn" class="btn-primary" type="button">J'ai bien noté mes codes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Renommage d'appareil -->
+  <div id="modal-rename" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 class="modal-title">Renommer cet appareil</h3>
+      <p class="modal-desc">Donnez un nom explicite pour identifier facilement cette passkey dans votre liste.</p>
+      <input type="text" id="rename-input" style="width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 20px; font-size: 13px;" placeholder="Ex: Clé YubiKey Bureau, iPhone 15...">
+      <div class="modal-actions">
+        <button id="cancel-rename-btn" class="btn-sm" type="button">Annuler</button>
+        <button id="confirm-rename-btn" class="btn-primary" type="button">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Réauthentification WebAuthn (Step-up) -->
+  <div id="modal-reauth" class="modal-backdrop">
+    <div class="modal-box" style="text-align: center;">
+      <div style="font-size: 36px; margin-bottom: 12px;">🛡️</div>
+      <h3 class="modal-title">Confirmation de sécurité requise</h3>
+      <p class="modal-desc" id="reauth-desc">
+        Cette opération sensible exige une validation biométrique ou l'insertion de votre clé de sécurité.
+      </p>
+      <div id="reauth-status" style="font-size: 12px; color: var(--violet); margin-bottom: 20px; font-weight: 600;">
+        Veuillez interagir avec votre authentificateur…
+      </div>
+      <div class="modal-actions" style="justify-content: center;">
+        <button id="cancel-reauth-btn" class="btn-sm" type="button">Annuler</button>
+        <button id="retry-reauth-btn" class="btn-primary" type="button">Relancer la validation</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/securite.js"></script>
+</body>
+</html>

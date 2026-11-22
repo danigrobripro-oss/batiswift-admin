@@ -32,9 +32,7 @@ def test_method_not_allowed_returns_problem_json(client: TestClient) -> None:
 
 def test_validation_error_does_not_echo_input(app_with_validation: FastAPI) -> None:
     with TestClient(app_with_validation) as validation_client:
-        response = validation_client.get(
-            "/_test/validate", params={"limit": "valeur-secrete-123"}
-        )
+        response = validation_client.get("/_test/validate", params={"limit": "valeur-secrete-123"})
 
     body = _assert_problem(response, 422)
     assert "valeur-secrete-123" not in response.text

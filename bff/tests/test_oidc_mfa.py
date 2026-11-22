@@ -69,9 +69,7 @@ def _token(**overrides: object) -> str:
 
 @pytest.mark.asyncio
 async def test_valid_token_with_expected_acr() -> None:
-    claims = await _client().validate_id_token(
-        _token(), nonce_hash=sha256_hex("nonce-value")
-    )
+    claims = await _client().validate_id_token(_token(), nonce_hash=sha256_hex("nonce-value"))
 
     assert claims["sub"] == "user-1"
 
@@ -87,17 +85,13 @@ async def test_missing_acr_is_rejected() -> None:
 @pytest.mark.asyncio
 async def test_insufficient_acr_is_rejected() -> None:
     with pytest.raises(MfaRequiredError):
-        await _client().validate_id_token(
-            _token(acr="1"), nonce_hash=sha256_hex("nonce-value")
-        )
+        await _client().validate_id_token(_token(acr="1"), nonce_hash=sha256_hex("nonce-value"))
 
 
 @pytest.mark.asyncio
 async def test_wrong_nonce_is_rejected() -> None:
     with pytest.raises(OidcError):
-        await _client().validate_id_token(
-            _token(), nonce_hash=sha256_hex("autre-nonce")
-        )
+        await _client().validate_id_token(_token(), nonce_hash=sha256_hex("autre-nonce"))
 
 
 @pytest.mark.asyncio

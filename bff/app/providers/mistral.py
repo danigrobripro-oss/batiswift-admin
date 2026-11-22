@@ -50,9 +50,7 @@ async def fetch_summary(api_key: str, admin_key: str | None = None) -> dict[str,
             client.headers["x-api-key"] = admin_key
             # usage
             try:
-                r = await client.get(
-                    "/admin/usage", params={"month": now.month, "year": now.year}
-                )
+                r = await client.get("/admin/usage", params={"month": now.month, "year": now.year})
                 r.raise_for_status()
                 result["admin_usage"] = r.json()
             except httpx.HTTPError as exc:

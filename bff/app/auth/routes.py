@@ -26,9 +26,7 @@ _COOKIE_MAX_AGE = 300
 def _signer(request: Request) -> URLSafeTimedSerializer:
     settings = request.app.state.settings
     assert settings.session_secret is not None
-    return URLSafeTimedSerializer(
-        settings.session_secret.get_secret_value(), salt="bsadmin-oidc"
-    )
+    return URLSafeTimedSerializer(settings.session_secret.get_secret_value(), salt="bsadmin-oidc")
 
 
 def _safe_return_to(value: str | None) -> str:
@@ -40,9 +38,7 @@ def _safe_return_to(value: str | None) -> str:
 def _require_services(request: Request):
     services = request.app.state.services
     if services is None:
-        raise ServiceUnavailableError(
-            detail="Authentification non configurée sur cette instance."
-        )
+        raise ServiceUnavailableError(detail="Authentification non configurée sur cette instance.")
     return services
 
 

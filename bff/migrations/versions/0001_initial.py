@@ -32,14 +32,10 @@ def upgrade() -> None:
         ),
         sa.Column("created_by", sa.Uuid(), nullable=True),
         sa.Column("last_login_at", sa.DateTime(timezone=True), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["created_by"], ["admin_user.id"], ondelete="SET NULL"
-        ),
+        sa.ForeignKeyConstraint(["created_by"], ["admin_user.id"], ondelete="SET NULL"),
         sa.CheckConstraint("status IN ('active','disabled')", name="ck_admin_user_status"),
     )
-    op.create_index(
-        "idx_admin_user_email_lower", "admin_user", [sa.text("lower(email)")]
-    )
+    op.create_index("idx_admin_user_email_lower", "admin_user", [sa.text("lower(email)")])
 
     op.create_table(
         "admin_role",
@@ -110,9 +106,7 @@ def upgrade() -> None:
     )
     op.create_index("idx_admin_session_expires", "admin_session", ["expires_at"])
     op.create_index("idx_admin_session_user", "admin_session", ["admin_user_id"])
-    op.create_index(
-        "idx_admin_session_previous", "admin_session", ["previous_token_hash"]
-    )
+    op.create_index("idx_admin_session_previous", "admin_session", ["previous_token_hash"])
 
     op.create_table(
         "oidc_login_attempt",

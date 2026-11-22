@@ -209,9 +209,7 @@ def _start_login(client: TestClient, state: dict) -> tuple[str, dict]:
 
 
 def _callback(client: TestClient, state_value: str) -> httpx.Response:
-    return client.get(
-        f"/auth/callback?state={state_value}&code=code-1", follow_redirects=False
-    )
+    return client.get(f"/auth/callback?state={state_value}&code=code-1", follow_redirects=False)
 
 
 def test_login_redirects_with_pkce_state_and_acr() -> None:
@@ -310,9 +308,7 @@ def test_callback_without_required_mfa_is_forbidden(acr: str | None) -> None:
 
     assert response.status_code == 403
     assert sessions.rows == {}
-    assert any(
-        getattr(entry, "result", "") == "denied_mfa" for entry in audit.entries
-    )
+    assert any(getattr(entry, "result", "") == "denied_mfa" for entry in audit.entries)
 
 
 def test_callback_unknown_admin_is_forbidden() -> None:

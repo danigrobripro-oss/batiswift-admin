@@ -49,9 +49,7 @@ async def test_audit_hmac_is_deterministic_and_key_dependent() -> None:
 
 
 def test_validate_args_accepts_valid_input() -> None:
-    args = argparse.Namespace(
-        sub=str(uuid.uuid4()), email="admin@example.test", role="admin"
-    )
+    args = argparse.Namespace(sub=str(uuid.uuid4()), email="admin@example.test", role="admin")
 
     assert validate_args(args) is None
 
@@ -67,9 +65,7 @@ def test_validate_args_rejects_bad_email() -> None:
 
 
 def test_validate_args_rejects_unknown_role() -> None:
-    args = argparse.Namespace(
-        sub=str(uuid.uuid4()), email="a@b.fr", role="super-admin"
-    )
+    args = argparse.Namespace(sub=str(uuid.uuid4()), email="a@b.fr", role="super-admin")
     assert validate_args(args) is not None
 
 

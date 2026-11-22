@@ -79,11 +79,7 @@ async def stripe_provider(request: Request) -> dict:
     require_session(request)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = (
-        settings.stripe_secret_key.get_secret_value()
-        if settings.stripe_secret_key
-        else None
-    )
+    token = settings.stripe_secret_key.get_secret_value() if settings.stripe_secret_key else None
     started = datetime.now(UTC)
     if not token:
         await _record_sync(services, "stripe", started, "not_configured", 0, [])
@@ -128,11 +124,7 @@ async def mistral_provider(request: Request) -> dict:
     require_session(request)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = (
-        settings.mistral_api_key.get_secret_value()
-        if settings.mistral_api_key
-        else None
-    )
+    token = settings.mistral_api_key.get_secret_value() if settings.mistral_api_key else None
     started = datetime.now(UTC)
     if not token:
         await _record_sync(services, "mistral", started, "not_configured", 0, [])
@@ -168,11 +160,7 @@ async def finance_sync_stripe(request: Request) -> dict:
     require_session(request)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = (
-        settings.stripe_secret_key.get_secret_value()
-        if settings.stripe_secret_key
-        else None
-    )
+    token = settings.stripe_secret_key.get_secret_value() if settings.stripe_secret_key else None
     started = datetime.now(UTC)
     if not token or services is None or getattr(services, "engine", None) is None:
         return {"status": "not_configured", "created_or_updated": 0, "errors": []}
@@ -232,11 +220,7 @@ async def finance_sync_mistral(request: Request) -> dict:
     require_session(request)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = (
-        settings.mistral_api_key.get_secret_value()
-        if settings.mistral_api_key
-        else None
-    )
+    token = settings.mistral_api_key.get_secret_value() if settings.mistral_api_key else None
     started = datetime.now(UTC)
     if not token or services is None or getattr(services, "engine", None) is None:
         return {"status": "not_configured", "created_or_updated": 0, "errors": []}

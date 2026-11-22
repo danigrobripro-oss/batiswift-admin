@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     ForeignKey,
     Index,
@@ -32,7 +33,8 @@ class AdminUser(Base):
     __tablename__ = "admin_user"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    keycloak_sub: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
+    keycloak_sub: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    webauthn_user_handle: Mapped[uuid.UUID | None] = mapped_column(Uuid, unique=True, nullable=True)
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     display_name: Mapped[str | None] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
@@ -162,6 +164,7 @@ class ProviderSyncLog(Base):
 
     __table_args__ = (Index("idx_provider_sync_provider", "provider"),)
 
+
 class FinancialEntry(Base):
     __tablename__ = "financial_entry"
 
@@ -181,8 +184,113 @@ class FinancialEntry(Base):
 
     __table_args__ = (Index("idx_financial_entry_provider", "provider"),)
 
+
+class AdminPasskey(Base):
+    __tablename__ = "admin_passkey"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    admin_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("admin_user.id", ondelete="CASCADE"), nullable=False
+    )
+    credential_id: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    sign_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    aaguid: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    device_label: Mapped[str] = mapped_column(String(120), nullable=False, default="Passkey")
+    transports: Mapped[str | None] = mapped_column(String(255))
+    backed_up: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("idx_admin_passkey_user", "admin_user_id"),
+        Index("idx_admin_passkey_cred", "credential_id"),
+        Index("idx_admin_passkey_active", "admin_user_id", "revoked_at"),
+    )
+
+
+class WebauthnChallenge(Base):
+    __tablename__ = "webauthn_challenge"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    challenge_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    admin_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    purpose: Mapped[str] = mapped_column(String(30), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("idx_webauthn_challenge_hash", "challenge_hash"),
+        Index("idx_webauthn_challenge_expires", "expires_at"),
+    )
+
+
+class AdminEnrollmentToken(Base):
+    __tablename__ = "admin_enrollment_token"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    admin_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("admin_user.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("idx_admin_enrollment_token_hash", "token_hash"),)
+
+
+class AdminRecoveryCode(Base):
+    __tablename__ = "admin_recovery_code"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    admin_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("admin_user.id", ondelete="CASCADE"), nullable=False
+    )
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("idx_admin_recovery_user", "admin_user_id"),
+        Index("idx_admin_recovery_hash", "code_hash"),
+        Index("idx_admin_recovery_active", "admin_user_id", "consumed_at", "invalidated_at"),
+    )
+
+
+class AdminRecoveryAttempt(Base):
+    __tablename__ = "admin_recovery_attempt"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    admin_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("admin_user.id", ondelete="CASCADE"), nullable=False
+    )
+    ip: Mapped[str | None] = mapped_column(INET)
+    attempted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    success: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    __table_args__ = (Index("idx_recovery_attempt_user", "admin_user_id", "attempted_at"),)
+
+
 __all__ = [
     "AdminAuditLog",
+    "AdminEnrollmentToken",
+    "AdminPasskey",
+    "AdminRecoveryAttempt",
+    "AdminRecoveryCode",
     "AdminRole",
     "AdminSession",
     "AdminUser",
@@ -192,4 +300,5 @@ __all__ = [
     "OidcLoginAttempt",
     "ProviderSyncLog",
     "ROLE_CODES",
+    "WebauthnChallenge",
 ]

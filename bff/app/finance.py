@@ -27,9 +27,7 @@ def _amounts(stripe_summary: dict[str, Any] | None) -> dict[str, Any]:
     turnover_val = Decimal(turnover) / 100 if turnover is not None else None
     refunds_val = Decimal(refunds) / 100 if refunds is not None else None
     fees_val = Decimal(fees) / 100 if fees is not None else None
-    balance_val = (
-        Decimal(balance_available) / 100 if balance_available is not None else None
-    )
+    balance_val = Decimal(balance_available) / 100 if balance_available is not None else None
     return {
         "turnover": (turnover_val, "billed"),
         "refunds": (refunds_val, "billed"),

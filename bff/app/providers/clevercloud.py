@@ -37,9 +37,7 @@ async def fetch_summary(token: str, base_url: str) -> dict[str, Any]:
             orgs_resp.raise_for_status()
             orgs = orgs_resp.json()
             if isinstance(orgs, list):
-                result["organisations"] = [
-                    {"id": o.get("id"), "name": o.get("name")} for o in orgs
-                ]
+                result["organisations"] = [{"id": o.get("id"), "name": o.get("name")} for o in orgs]
         except httpx.HTTPError as exc:
             result["errors"].append(f"organisations: {type(exc).__name__}")
 

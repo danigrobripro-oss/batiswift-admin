@@ -63,3 +63,49 @@ def verify_csrf(key: str, session_id: str, token: str) -> bool:
         key.encode("utf-8"), f"{session_id}:{random_part}".encode(), hashlib.sha256
     ).hexdigest()
     return hmac.compare_digest(expected, mac)
+
+
+RECOVERY_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def generate_recovery_code() -> str:
+    """Génère un code de récupération de 8 caractères au format XXXX-XXXX (haute entropie)."""
+    p1 = "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(4))
+    p2 = "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(4))
+    return f"{p1}-{p2}"
+
+
+def hash_recovery_code(key: str, code: str) -> str:
+    """Calcule le condensat HMAC-SHA256 sécurisé d'un code de récupération."""
+    normalized = code.replace("-", "").replace(" ", "").upper().strip()
+    return hmac.new(key.encode("utf-8"), normalized.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def issue_reauth_token(key: str, user_id: str) -> str:
+    """Émet un jeton éphémère de réauthentification (durée 300s)."""
+    import time
+
+    timestamp = str(int(time.time()))
+    nonce = secrets.token_urlsafe(16)
+    msg = f"reauth:{user_id}:{timestamp}:{nonce}"
+    sig = hmac.new(key.encode("utf-8"), msg.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{timestamp}.{nonce}.{sig}"
+
+
+def verify_reauth_token(key: str, user_id: str, token: str, max_age_seconds: int = 300) -> bool:
+    """Vérifie un jeton de réauthentification éphémère."""
+    import time
+
+    if not token or token.count(".") != 2:
+        return False
+    ts_str, nonce, sig = token.split(".")
+    try:
+        ts = int(ts_str)
+    except ValueError:
+        return False
+    now = int(time.time())
+    if now - ts > max_age_seconds or ts > now + 30:
+        return False
+    msg = f"reauth:{user_id}:{ts_str}:{nonce}"
+    expected = hmac.new(key.encode("utf-8"), msg.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, sig)

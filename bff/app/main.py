@@ -7,12 +7,16 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
 from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
+from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp
 
 from app.agent import router as agent_router
@@ -21,6 +25,7 @@ from app.api.health import router as health_router
 from app.api.me import router as me_router
 from app.api.providers import router as providers_router
 from app.auth.routes import router as auth_router
+from app.auth.webauthn_routes import router as webauthn_router
 from app.config import Settings, get_settings
 from app.container import Services, build_services
 from app.errors import register_exception_handlers
@@ -130,18 +135,40 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     application.state.services = resolved_services
 
     application.add_middleware(RequestContextMiddleware, settings=resolved)
-    if resolved.allowed_hosts_list:
+    if resolved.allowed_origins_list:
         application.add_middleware(
-            TrustedHostMiddleware, allowed_hosts=resolved.allowed_hosts_list
+            CORSMiddleware,
+            allow_origins=resolved.allowed_origins_list,
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+            allow_headers=[
+                "Content-Type",
+                "X-CSRF-Token",
+                "X-Reauth-Token",
+                "Authorization",
+                "X-Request-ID",
+            ],
+            max_age=600,
         )
+    if resolved.allowed_hosts_list:
+        application.add_middleware(TrustedHostMiddleware, allowed_hosts=resolved.allowed_hosts_list)
 
     register_exception_handlers(application)
     application.include_router(health_router)
     application.include_router(auth_router)
+    application.include_router(webauthn_router)
     application.include_router(me_router)
     application.include_router(cockpit_router)
     application.include_router(agent_router)
     application.include_router(providers_router)
+    frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
+    if frontend_dir.is_dir():
+        @application.get("/")
+        async def serve_index() -> FileResponse:
+            return FileResponse(frontend_dir / "index.html")
+
+        application.mount("/css", StaticFiles(directory=str(frontend_dir / "css")), name="css")
+        application.mount("/js", StaticFiles(directory=str(frontend_dir / "js")), name="js")
     return application
 
 

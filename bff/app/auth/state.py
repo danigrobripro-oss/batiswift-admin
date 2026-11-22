@@ -70,9 +70,7 @@ def make_pkce_pair() -> tuple[str, str]:
 class LoginAttemptService:
     """Crée et consomme atomiquement une tentative de connexion."""
 
-    def __init__(
-        self, store: AttemptStore, settings: Settings, *, clock=_utcnow
-    ) -> None:
+    def __init__(self, store: AttemptStore, settings: Settings, *, clock=_utcnow) -> None:
         self._store = store
         self._settings = settings
         self._clock = clock
@@ -105,14 +103,12 @@ class LoginAttemptService:
         )
 
     async def consume(self, attempt_id: str, state: str) -> ConsumedAttempt | None:
-        record = await self._store.consume(
-            sha256_hex(attempt_id), sha256_hex(state), self._clock()
-        )
+        record = await self._store.consume(sha256_hex(attempt_id), sha256_hex(state), self._clock())
         if record is None:
             return None
-        verifier = self._cipher.decrypt(
-            record.code_verifier_enc, aad=state.encode("ascii")
-        ).decode("ascii")
+        verifier = self._cipher.decrypt(record.code_verifier_enc, aad=state.encode("ascii")).decode(
+            "ascii"
+        )
         return ConsumedAttempt(
             code_verifier=verifier, nonce_hash=record.nonce_hash, return_to=record.return_to
         )

@@ -47,9 +47,7 @@ def _alembic(*args: str) -> subprocess.CompletedProcess:
 async def _tables() -> set[str]:
     connection = await asyncpg.connect(_dsn())
     try:
-        rows = await connection.fetch(
-            "select tablename from pg_tables where schemaname='public'"
-        )
+        rows = await connection.fetch("select tablename from pg_tables where schemaname='public'")
         return {row["tablename"] for row in rows}
     finally:
         await connection.close()

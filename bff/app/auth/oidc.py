@@ -121,9 +121,7 @@ class OidcClient:
             raise OidcError() from exc
 
         nonce = claims.get("nonce")
-        if not isinstance(nonce, str) or not constant_time_equals(
-            sha256_hex(nonce), nonce_hash
-        ):
+        if not isinstance(nonce, str) or not constant_time_equals(sha256_hex(nonce), nonce_hash):
             raise OidcError(detail="Nonce invalide.")
 
         expected_acr = self._settings.oidc_expected_acr

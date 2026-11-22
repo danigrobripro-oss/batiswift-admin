@@ -16,6 +16,11 @@ def test_initial_tables_are_declared() -> None:
         "admin_audit_log",
         "provider_sync_log",
         "financial_entry",
+        "webauthn_challenge",
+        "admin_recovery_attempt",
+        "admin_recovery_code",
+        "admin_enrollment_token",
+        "admin_passkey",
     }
 
 

@@ -40,13 +40,11 @@ def require_csrf(request: Request, context: SessionContext) -> None:
     settings: Settings = request.app.state.settings
     if settings.csrf_key is None:
         raise ServiceUnavailableError(detail="Protection CSRF non configurée.")
-    provided = request.headers.get("X-CSRF-Token") or request.cookies.get(
-        settings.csrf_cookie_name, ""
-    )
-    if not verify_csrf(
-        settings.csrf_key.get_secret_value(), str(context.session.id), provided
-    ):
-        raise ForbiddenError(detail="Jeton CSRF invalide ou absent.")
+    provided = request.headers.get("X-CSRF-Token", "")
+    if not provided:
+        raise ForbiddenError(detail="En-tête X-CSRF-Token manquant.")
+    if not verify_csrf(settings.csrf_key.get_secret_value(), str(context.session.id), provided):
+        raise ForbiddenError(detail="Jeton CSRF invalide ou expiré.")
 
 
 def set_session_cookies(

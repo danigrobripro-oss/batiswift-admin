@@ -42,9 +42,7 @@ async def _upsert(
     currency: str,
     inv: dict,
 ) -> None:
-    result = await session.execute(
-        select(FinancialEntry).where(FinancialEntry.external_ref == ref)
-    )
+    result = await session.execute(select(FinancialEntry).where(FinancialEntry.external_ref == ref))
     existing = result.scalar_one_or_none()
     if existing is None:
         entry = FinancialEntry(
