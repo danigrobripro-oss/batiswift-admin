@@ -11,6 +11,7 @@ from app.db.models import ProviderSyncLog
 from app.finance_adapters.clevercloud import sync_clevercloud as sync_cc_entries
 from app.finance_adapters.mistral import sync_mistral as sync_mistral_entries
 from app.finance_adapters.stripe import sync_stripe as sync_stripe_entries
+from app.providers.clevercloud import fetch_invoices
 from app.providers.clevercloud import fetch_summary as fetch_clevercloud
 from app.providers.commercial import fetch_commercial_summary
 from app.providers.mistral import fetch_summary as fetch_mistral
@@ -38,7 +39,7 @@ async def _record_sync(
                 status=status,
                 resources_count=count,
                 errors="; ".join(errors) if errors else None,
-                source="stripe_api",
+                source="provider_api",
                 last_success_at=datetime.now(UTC) if status == "success" else None,
             )
             session.add(log)
@@ -79,7 +80,11 @@ async def stripe_provider(request: Request) -> dict:
     require_session(request)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = settings.stripe_secret_key.get_secret_value() if settings.stripe_secret_key else None
+    token = (
+        settings.stripe_secret_key.get_secret_value()
+        if settings.stripe_secret_key
+        else None
+    )
     started = datetime.now(UTC)
     if not token:
         await _record_sync(services, "stripe", started, "not_configured", 0, [])
@@ -107,24 +112,17 @@ async def stripe_provider(request: Request) -> dict:
     return data
 
 
-@router.get("/api/admin/stripe/overview")
-async def stripe_overview(request: Request) -> dict:
-    return await stripe_provider(request)
-
-
-@router.get("/api/admin/stripe/payments")
-async def stripe_payments(request: Request) -> dict:
-    data = await stripe_provider(request)
-    return {"payments": data.get("payments", [])}
-
-
 @router.get("/api/providers/mistral")
 async def mistral_provider(request: Request) -> dict:
     await current_session(request)
     require_session(request)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = settings.mistral_api_key.get_secret_value() if settings.mistral_api_key else None
+    token = (
+        settings.mistral_api_key.get_secret_value()
+        if settings.mistral_api_key
+        else None
+    )
     started = datetime.now(UTC)
     if not token:
         await _record_sync(services, "mistral", started, "not_configured", 0, [])
@@ -154,13 +152,29 @@ async def mistral_provider(request: Request) -> dict:
     return data
 
 
+@router.get("/api/commercial/summary")
+async def commercial_summary(request: Request) -> dict:
+    await current_session(request)
+    require_session(request)
+    settings = request.app.state.settings
+    base = settings.agent_btp_api_url
+    key = settings.agent_btp_api_key.get_secret_value() if settings.agent_btp_api_key else None
+    if not base or not key:
+        return {"connection": "not_configured", "errors": []}
+    return await fetch_commercial_summary(base, key)
+
+
 @router.post("/api/finance/sync/stripe")
 async def finance_sync_stripe(request: Request) -> dict:
     await current_session(request)
     require_session(request)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = settings.stripe_secret_key.get_secret_value() if settings.stripe_secret_key else None
+    token = (
+        settings.stripe_secret_key.get_secret_value()
+        if settings.stripe_secret_key
+        else None
+    )
     started = datetime.now(UTC)
     if not token or services is None or getattr(services, "engine", None) is None:
         return {"status": "not_configured", "created_or_updated": 0, "errors": []}
@@ -169,14 +183,12 @@ async def finance_sync_stripe(request: Request) -> dict:
     except Exception as exc:
         await _record_sync(services, "stripe", started, "error", 0, [type(exc).__name__])
         return {"status": "error", "created_or_updated": 0, "errors": [type(exc).__name__]}
-    from sqlalchemy.ext.asyncio import async_sessionmaker
-
     factory = async_sessionmaker(services.engine, expire_on_commit=False)
     async with factory() as session:
         result = await sync_stripe_entries(session, data)
     status = "success" if not data.get("errors") else "partial"
-    errors = data.get("errors", [])
     count = result.get("created_or_updated", 0)
+    errors = data.get("errors", [])
     await _record_sync(services, "stripe", started, status, count, errors)
     return {"status": status, "created_or_updated": count, "errors": errors}
 
@@ -196,15 +208,11 @@ async def finance_sync_clevercloud(request: Request) -> dict:
     started = datetime.now(UTC)
     if not token or not base or services is None or getattr(services, "engine", None) is None:
         return {"status": "not_configured", "created_or_updated": 0, "errors": []}
-    from app.providers.clevercloud import fetch_invoices
-
     try:
         invoices = await fetch_invoices(token, base)
     except Exception as exc:
         await _record_sync(services, "clevercloud", started, "error", 0, [type(exc).__name__])
         return {"status": "error", "created_or_updated": 0, "errors": [type(exc).__name__]}
-    from sqlalchemy.ext.asyncio import async_sessionmaker
-
     factory = async_sessionmaker(services.engine, expire_on_commit=False)
     async with factory() as session:
         result = await sync_cc_entries(session, invoices)
@@ -220,7 +228,11 @@ async def finance_sync_mistral(request: Request) -> dict:
     require_session(request)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = settings.mistral_api_key.get_secret_value() if settings.mistral_api_key else None
+    token = (
+        settings.mistral_api_key.get_secret_value()
+        if settings.mistral_api_key
+        else None
+    )
     started = datetime.now(UTC)
     if not token or services is None or getattr(services, "engine", None) is None:
         return {"status": "not_configured", "created_or_updated": 0, "errors": []}
@@ -234,8 +246,6 @@ async def finance_sync_mistral(request: Request) -> dict:
     except Exception as exc:
         await _record_sync(services, "mistral", started, "error", 0, [type(exc).__name__])
         return {"status": "error", "created_or_updated": 0, "errors": [type(exc).__name__]}
-    from sqlalchemy.ext.asyncio import async_sessionmaker
-
     factory = async_sessionmaker(services.engine, expire_on_commit=False)
     async with factory() as session:
         result = await sync_mistral_entries(session, data)
@@ -246,16 +256,15 @@ async def finance_sync_mistral(request: Request) -> dict:
     return {"status": status, "created_or_updated": count, "errors": errors}
 
 
-@router.get("/api/commercial/summary")
-async def commercial_summary(request: Request) -> dict:
-    await current_session(request)
-    require_session(request)
-    settings = request.app.state.settings
-    base = settings.agent_btp_api_url
-    key = settings.agent_btp_api_key.get_secret_value() if settings.agent_btp_api_key else None
-    if not base or not key:
-        return {"connection": "not_configured", "errors": []}
-    return await fetch_commercial_summary(base, key)
+@router.get("/api/admin/stripe/overview")
+async def stripe_overview(request: Request) -> dict:
+    return await stripe_provider(request)
+
+
+@router.get("/api/admin/stripe/payments")
+async def stripe_payments(request: Request) -> dict:
+    data = await stripe_provider(request)
+    return {"payments": data.get("payments", [])}
 
 
 @router.get("/api/admin/stripe/subscriptions")

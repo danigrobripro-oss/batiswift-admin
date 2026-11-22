@@ -50,7 +50,9 @@ class MemoryChallengeStore:
             "consumed_at": None,
         }
 
-    async def consume_challenge(self, challenge_hash: str, now: datetime, purpose: str | None = None):
+    async def consume_challenge(
+        self, challenge_hash: str, now: datetime, purpose: str | None = None
+    ):
         row = self.challenges.get(challenge_hash)
         if not row:
             return None

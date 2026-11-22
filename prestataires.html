@@ -3,33 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BâtiSwift Admin — Fournisseurs</title>
+  <title>BâtiSwift Admin — Fournisseurs & Indépendance technique</title>
   <link rel="stylesheet" href="/css/cockpit.css">
   <style>
+    /* ── Grille & cartes ───────────────────────────────────────────── */
     .providers-full-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .prov-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
-    .prov-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+    .prov-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .prov-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     .prov-card-title { display: flex; align-items: center; gap: 10px; }
     .prov-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; flex-shrink: 0; }
     .prov-name { font-size: 15px; font-weight: 700; margin: 0; }
     .prov-category { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+    /* ── Badges statut ─────────────────────────────────────────────── */
     .conn-badge { border-radius: 999px; padding: 4px 10px; font-size: 10px; font-weight: 600; white-space: nowrap; }
-    .conn-ok { background: #dcfce7; color: #166534; }
-    .conn-nc { background: #f1f5f9; color: #475569; }
-    .conn-err { background: #fee2e2; color: #991b1b; }
-    .conn-partial { background: #fff7ed; color: #9a3412; }
-    .prov-dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 16px; font-size: 12px; margin-bottom: 14px; }
+    .conn-active    { background: #dcfce7; color: #166534; }
+    .conn-available { background: #f0f9ff; color: #0369a1; }
+    .conn-testing   { background: #fff7ed; color: #9a3412; }
+    .conn-inactive  { background: #f1f5f9; color: #475569; }
+    .conn-ok        { background: #dcfce7; color: #166534; }
+    .conn-nc        { background: #f1f5f9; color: #475569; }
+    .conn-err       { background: #fee2e2; color: #991b1b; }
+    .conn-partial   { background: #fff7ed; color: #9a3412; }
+    /* ── Scope badge ───────────────────────────────────────────────── */
+    .scope-badge { font-size: 9px; padding: 2px 7px; border-radius: 999px; font-weight: 600; }
+    .scope-admin      { background: #ede9fe; color: #5b21b6; }
+    .scope-commercial { background: #fef9c3; color: #854d0e; }
+    .scope-both       { background: #f0fdf4; color: #166534; }
+    /* ── DL données ────────────────────────────────────────────────── */
+    .prov-dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 16px; font-size: 12px; }
     .prov-dl dt { color: var(--muted); }
     .prov-dl dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-    .prov-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    /* ── Listes détail ─────────────────────────────────────────────── */
+    .detail-list { margin: 0; padding: 0; list-style: none; }
+    .detail-list li { font-size: 11px; color: var(--muted); padding: 3px 0; border-bottom: 1px solid var(--line); }
+    .detail-list li:last-child { border: 0; }
+    .detail-key { color: var(--ink); font-weight: 500; margin-right: 4px; }
+    /* ── Variables manquantes ──────────────────────────────────────── */
+    .missing-vars { font-size: 11px; color: #9a3412; background: #fff7ed; border-radius: 8px; padding: 8px 10px; }
+    .missing-vars code { font-family: monospace; font-size: 10px; background: #fed7aa; border-radius: 3px; padding: 1px 4px; }
+    /* ── Actions ───────────────────────────────────────────────────── */
+    .prov-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: auto; }
     .prov-link { display: inline-flex; align-items: center; gap: 5px; color: var(--violet); font-size: 11px; text-decoration: none; }
     .prov-link:hover { text-decoration: underline; }
     .prov-sync-btn { border: 1px solid var(--violet); border-radius: 8px; background: transparent; color: var(--violet); padding: 6px 12px; font-size: 11px; cursor: pointer; }
     .prov-sync-btn:disabled { opacity: .5; cursor: default; }
-    .detail-list { margin: 10px 0 0; padding: 0; list-style: none; }
-    .detail-list li { font-size: 11px; color: var(--muted); padding: 3px 0; border-bottom: 1px solid var(--line); }
-    .detail-list li:last-child { border: 0; }
-    .detail-key { color: var(--ink); font-weight: 500; margin-right: 4px; }
+    .prov-switch-btn { border: 1px solid #94a3b8; border-radius: 8px; background: transparent; color: #475569; padding: 6px 12px; font-size: 11px; cursor: pointer; }
+    .prov-switch-btn:hover { border-color: var(--violet); color: var(--violet); }
+    /* ── Tabs de vue ───────────────────────────────────────────────── */
+    .view-tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+    .view-tab { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: transparent; font-size: 12px; cursor: pointer; color: var(--muted); }
+    .view-tab.active { background: var(--violet); color: #fff; border-color: var(--violet); }
+    /* ── Résumé par catégorie ──────────────────────────────────────── */
+    .category-summary { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+    .cat-pill { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 120px; }
+    .cat-pill-name { font-weight: 600; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .cat-pill-counts { font-size: 11px; }
+    /* ── Panneau guide de migration ────────────────────────────────── */
+    .switch-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+    .switch-panel h3 { margin: 0 0 12px; font-size: 15px; }
+    .switch-select { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+    .switch-select select { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; background: var(--surface); color: var(--ink); }
+    .switch-btn-load { background: var(--violet); color: #fff; border: 0; border-radius: 8px; padding: 9px 18px; font-size: 13px; cursor: pointer; }
+    .guide-steps { list-style: none; padding: 0; margin: 0; }
+    .guide-steps li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+    .guide-steps li:last-child { border: 0; }
+    .guide-block { background: #f8fafc; border-radius: 10px; padding: 14px 16px; margin: 10px 0; font-size: 12px; }
+    .guide-block-title { font-weight: 600; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+    .risk-list { list-style: disc; padding-left: 18px; margin: 0; }
+    .risk-list li { font-size: 12px; color: #9a3412; }
+    /* ── Responsive ────────────────────────────────────────────────── */
     @media (max-width: 1100px) { .providers-full-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 680px) { .providers-full-grid { grid-template-columns: 1fr; } }
   </style>
@@ -57,23 +99,63 @@
   <main>
     <header class="topbar">
       <div>
-        <p class="eyebrow">BâtiSwift · Écosystème</p>
+        <p class="eyebrow">BâtiSwift · Indépendance technique</p>
         <h1>Fournisseurs</h1>
       </div>
       <div class="topbar-actions">
         <div class="updated">Dernière lecture <strong id="updated-at">—</strong></div>
-        <button class="topbar-actions button" id="refresh-btn" type="button" style="border:0;border-radius:9px;background:var(--violet);color:#fff;padding:11px 15px;cursor:pointer">Actualiser</button>
+        <button class="topbar-actions button" id="refresh-btn" type="button"
+          style="border:0;border-radius:9px;background:var(--violet);color:#fff;padding:11px 15px;cursor:pointer">Actualiser</button>
       </div>
     </header>
 
     <section class="notice" id="data-notice">
-      <strong>Connexion via variables d'environnement</strong>
-      <span>Les données sont lues en temps réel via les API fournisseurs. Les connexions non configurées indiquent une clé manquante.</span>
+      <strong>Centre de pilotage des fournisseurs</strong>
+      <span>Supervisez tous vos prestataires, leur état de configuration et préparez les migrations sans modifier le code.</span>
     </section>
 
-    <div class="providers-full-grid" id="providers-grid">
-      <!-- injecté dynamiquement -->
-      <div style="color:var(--muted);font-size:13px;padding:24px;grid-column:1/-1;text-align:center">Chargement…</div>
+    <!-- Résumé par catégorie -->
+    <div class="category-summary" id="category-summary">
+      <div style="color:var(--muted);font-size:13px;padding:8px">Chargement du catalogue…</div>
+    </div>
+
+    <!-- Tabs de navigation -->
+    <div class="view-tabs" role="tablist">
+      <button class="view-tab active" data-view="all" role="tab">Tous les fournisseurs</button>
+      <button class="view-tab" data-view="admin" role="tab">Env. Admin</button>
+      <button class="view-tab" data-view="commercial" role="tab">Env. Commercial</button>
+      <button class="view-tab" data-view="active" role="tab">Actifs uniquement</button>
+      <button class="view-tab" data-view="migration" role="tab">Guide de migration</button>
+    </div>
+
+    <!-- Vue : grille de prestataires -->
+    <div id="view-providers">
+      <div class="providers-full-grid" id="providers-grid">
+        <div style="color:var(--muted);font-size:13px;padding:24px;grid-column:1/-1;text-align:center">Chargement…</div>
+      </div>
+    </div>
+
+    <!-- Vue : guide de migration -->
+    <div id="view-migration" style="display:none">
+      <div class="switch-panel">
+        <h3>🔄 Procédure de remplacement de fournisseur</h3>
+        <p style="font-size:13px;color:var(--muted);margin:0 0 16px">
+          Sélectionnez le fournisseur actuel et son remplaçant pour obtenir une procédure de migration détaillée.
+          Aucune action n'est effectuée automatiquement.
+        </p>
+        <div class="switch-select">
+          <label style="font-size:13px">De :</label>
+          <select id="switch-from">
+            <option value="">— Fournisseur actuel —</option>
+          </select>
+          <label style="font-size:13px">Vers :</label>
+          <select id="switch-to">
+            <option value="">— Fournisseur cible —</option>
+          </select>
+          <button class="switch-btn-load" id="switch-load-btn" type="button">Voir la procédure</button>
+        </div>
+        <div id="switch-guide-result"></div>
+      </div>
     </div>
   </main>
 </div>
@@ -92,93 +174,48 @@ function escapeHtml(v) {
 }
 
 function connBadge(status) {
-  const map = { configured: ["ok", "Connecté"], not_configured: ["nc", "Non configuré"], error: ["err", "Erreur"], partial: ["partial", "Partiel"], success: ["ok", "OK"], unavailable: ["nc", "Indisponible"] };
+  const map = {
+    active:        ["active",    "Actif"],
+    available:     ["available", "Disponible"],
+    testing:       ["testing",   "En test"],
+    inactive:      ["inactive",  "Inactif"],
+    configured:    ["ok",        "Connecté"],
+    not_configured:["nc",        "Non configuré"],
+    error:         ["err",       "Erreur"],
+    partial:       ["partial",   "Partiel"],
+    success:       ["ok",        "OK"],
+    unavailable:   ["nc",        "Indisponible"],
+  };
   const [cls, label] = map[status] || ["nc", status];
   return `<span class="conn-badge conn-${cls}">${escapeHtml(label)}</span>`;
+}
+
+function scopeBadge(scope) {
+  const map = { admin: "Admin", commercial: "Commercial", both: "Admin + Commercial" };
+  return `<span class="scope-badge scope-${scope}">${escapeHtml(map[scope] || scope)}</span>`;
+}
+
+function categoryLabel(cat) {
+  return {
+    infrastructure: "Infrastructure",
+    database: "Base de données",
+    ai: "Intelligence artificielle",
+    payments: "Paiements",
+    email: "Emails",
+    backend: "Backend",
+    code: "Code source",
+  }[cat] || cat;
+}
+
+function categoryIcon(cat) {
+  return { infrastructure: "☁", database: "🗄", ai: "✦", payments: "⚡",
+           email: "✉", backend: "⬡", code: "⑂" }[cat] || "◇";
 }
 
 function fmtDate(ts) {
   if (!ts) return "—";
   return new Date(typeof ts === "number" ? ts * 1000 : ts).toLocaleString("fr-FR");
 }
-
-const PROVIDERS_META = [
-  {
-    id: "clever_cloud", name: "Clever Cloud", icon: "☁", iconBg: "#e8f4ff", category: "Infrastructure",
-    consoleUrl: "https://console.clever-cloud.com/", apiKey: "CLEVERCLOUD_API_TOKEN",
-    endpoint: "/api/providers/clevercloud",
-    renderData: (d) => ({
-      rows: [
-        ["Connexion", connBadge(d.connection)],
-        ["Consommation", escapeHtml(d.consumption || "—")],
-        ["Coûts", escapeHtml(d.cost || "—")],
-        ["Facturation", escapeHtml(d.billing || "—")],
-        ["Dernière synchro.", fmtDate(d.last_sync)],
-      ],
-      details: (d.organisations || []).map(o => `<li><span class="detail-key">Org.</span>${escapeHtml(o.name || o.id)}</li>`)
-        .concat((d.applications || []).map(a => `<li><span class="detail-key">App</span>${escapeHtml(a.name || a.id)} — ${escapeHtml(a.status || "")}</li>`))
-        .concat((d.addons || []).map(a => `<li><span class="detail-key">Add-on</span>${escapeHtml(a.name || a.id)}</li>`)),
-    }),
-  },
-  {
-    id: "stripe", name: "Stripe", icon: "⚡", iconBg: "#f0f0ff", category: "Paiements",
-    consoleUrl: "https://dashboard.stripe.com/", apiKey: "STRIPE_SECRET_KEY",
-    endpoint: "/api/providers/stripe",
-    renderData: (d) => ({
-      rows: [
-        ["Connexion", connBadge(d.connection)],
-        ["Paiements", escapeHtml(String(d.payments?.length ?? "—"))],
-        ["Abonnements", escapeHtml(String(d.subscriptions?.length ?? "—"))],
-        ["Remboursements", escapeHtml(String(d.refunds?.length ?? "—"))],
-        ["Dernière synchro.", fmtDate(d.last_sync)],
-      ],
-      details: (d.errors || []).map(e => `<li style="color:#c0392b"><span class="detail-key">Erreur</span>${escapeHtml(e)}</li>`),
-    }),
-  },
-  {
-    id: "mistral", name: "Mistral AI", icon: "✦", iconBg: "#fdf4ff", category: "Intelligence artificielle",
-    consoleUrl: "https://console.mistral.ai/", apiKey: "MISTRAL_API_KEY",
-    endpoint: "/api/providers/mistral",
-    renderData: (d) => ({
-      rows: [
-        ["Connexion API", connBadge(d.connection)],
-        ["Admin API", connBadge(d.admin_connection)],
-        ["Modèles disponibles", escapeHtml(String(d.models?.length ?? "—"))],
-        ["Consommation (admin)", d.admin_usage != null ? escapeHtml(JSON.stringify(d.admin_usage)) : "—"],
-        ["Dernière synchro.", fmtDate(d.last_sync)],
-      ],
-      details: (d.models || []).slice(0, 5).map(m => `<li><span class="detail-key">Modèle</span>${escapeHtml(m.id || m)}</li>`)
-        .concat((d.errors || []).map(e => `<li style="color:#c0392b"><span class="detail-key">Erreur</span>${escapeHtml(e)}</li>`)),
-    }),
-  },
-  {
-    id: "agent_btp", name: "Agent BTP (Render)", icon: "⬡", iconBg: "#f0fdf4", category: "Backend Marketplace",
-    consoleUrl: "https://dashboard.render.com/", apiKey: "AGENT_BTP_API_KEY",
-    endpoint: "/api/commercial/summary",
-    renderData: (d) => ({
-      rows: [
-        ["Connexion", connBadge(d.connection || (d.artisans != null ? "configured" : "not_configured"))],
-        ["Artisans", escapeHtml(String(d.artisans ?? "—"))],
-        ["Clients", escapeHtml(String(d.customers ?? "—"))],
-        ["Leads disponibles", escapeHtml(String(d.leads_available ?? "—"))],
-        ["Leads vendus", escapeHtml(String(d.leads_sold ?? "—"))],
-      ],
-      details: (d.errors || []).map(e => `<li style="color:#c0392b"><span class="detail-key">Erreur</span>${escapeHtml(e)}</li>`),
-    }),
-  },
-  {
-    id: "brevo", name: "Brevo (Emails)", icon: "✉", iconBg: "#fff7ed", category: "Communication",
-    consoleUrl: "https://app.brevo.com/", apiKey: "BREVO_API_KEY",
-    endpoint: null,
-    renderData: null,
-  },
-  {
-    id: "github", name: "GitHub", icon: "⑂", iconBg: "#f6f8fa", category: "Code source",
-    consoleUrl: "https://github.com/danigrobripro-oss", apiKey: null,
-    endpoint: null,
-    renderData: null,
-  },
-];
 
 async function api(path, options = {}) {
   const r = await fetch(`${API_BASE}${path}`, { credentials: "include", cache: "no-store", ...options });
@@ -187,69 +224,294 @@ async function api(path, options = {}) {
   return r.status === 204 ? null : r.json();
 }
 
-function buildCard(meta, data, error) {
-  const conn = data ? (data.connection || (data.artisans != null ? "configured" : (meta.endpoint ? "configured" : "not_configured"))) : (error ? "error" : "not_configured");
-  let rows = [];
-  let details = [];
-  if (data && meta.renderData) {
-    const r = meta.renderData(data);
-    rows = r.rows || [];
-    details = r.details || [];
-  } else if (!meta.endpoint) {
-    rows = [["Connexion", connBadge("not_configured")], ["Variable requise", `<code>${escapeHtml(meta.apiKey || "—")}</code>`]];
-  } else if (error) {
-    rows = [["Connexion", connBadge("error")], ["Erreur", escapeHtml(error)]];
+// ── Icônes par fournisseur ───────────────────────────────────────────────
+const PROVIDER_ICONS = {
+  clever_cloud: { icon: "☁", bg: "#e8f4ff" },
+  postgresql_clevercloud: { icon: "🗄", bg: "#e8f4ff" },
+  postgresql_neon: { icon: "🗄", bg: "#ecfdf5" },
+  postgresql_supabase: { icon: "🗄", bg: "#fdf2f8" },
+  stripe: { icon: "⚡", bg: "#f0f0ff" },
+  mistral: { icon: "✦", bg: "#fdf4ff" },
+  agent_btp: { icon: "⬡", bg: "#f0fdf4" },
+  brevo: { icon: "✉", bg: "#fff7ed" },
+  github: { icon: "⑂", bg: "#f6f8fa" },
+  render_bff: { icon: "▲", bg: "#f0fdf4" },
+  scalingo: { icon: "☁", bg: "#eff6ff" },
+  scaleway: { icon: "☁", bg: "#faf5ff" },
+};
+
+function getIcon(id) {
+  return PROVIDER_ICONS[id] || { icon: "◇", bg: "#f8fafc" };
+}
+
+// ── Construction d'une carte fournisseur ─────────────────────────────────
+function buildCard(entry, liveData, liveError) {
+  const { icon, bg } = getIcon(entry.id);
+  const statusBadge = connBadge(entry.status);
+  const scope = scopeBadge(entry.scope);
+
+  let infoRows = "";
+  if (entry.missing_env && entry.missing_env.length > 0) {
+    const vars = entry.missing_env.map(v => `<code>${escapeHtml(v)}</code>`).join(", ");
+    infoRows += `<div class="missing-vars">Variables requises manquantes : ${vars}</div>`;
+  }
+  if (entry.optional_configured && entry.optional_configured.length > 0) {
+    const vars = entry.optional_configured.map(v => `<code>${escapeHtml(v)}</code>`).join(", ");
+    infoRows += `<dl class="prov-dl"><dt>Options activées</dt><dd style="text-align:left">${vars}</dd></dl>`;
   }
 
+  // Données temps-réel si disponibles
+  let liveRows = "";
+  let liveDetails = "";
+  if (liveData && entry.api_endpoint) {
+    const conn = liveData.connection || (liveData.artisans != null ? "configured" : "not_configured");
+    const liveConn = connBadge(conn);
+    liveRows = `<dl class="prov-dl">
+      <dt>Connexion live</dt><dd>${liveConn}</dd>`;
+    if (liveData.last_sync) liveRows += `<dt>Dernière synchro.</dt><dd>${escapeHtml(fmtDate(liveData.last_sync))}</dd>`;
+    if (liveData.organisations) liveRows += `<dt>Organisations</dt><dd>${escapeHtml(String(liveData.organisations.length))}</dd>`;
+    if (liveData.applications) liveRows += `<dt>Applications</dt><dd>${escapeHtml(String(liveData.applications.length))}</dd>`;
+    if (liveData.payments) liveRows += `<dt>Paiements</dt><dd>${escapeHtml(String(liveData.payments.length))}</dd>`;
+    if (liveData.subscriptions) liveRows += `<dt>Abonnements</dt><dd>${escapeHtml(String(liveData.subscriptions.length))}</dd>`;
+    if (liveData.models) liveRows += `<dt>Modèles IA</dt><dd>${escapeHtml(String(liveData.models.length))}</dd>`;
+    if (liveData.artisans != null) liveRows += `<dt>Artisans</dt><dd>${escapeHtml(String(liveData.artisans))}</dd>`;
+    if (liveData.customers != null) liveRows += `<dt>Clients</dt><dd>${escapeHtml(String(liveData.customers))}</dd>`;
+    liveRows += `</dl>`;
+    if (liveData.errors && liveData.errors.length > 0) {
+      liveDetails = `<ul class="detail-list">${liveData.errors.map(e =>
+        `<li style="color:#c0392b"><span class="detail-key">Erreur</span>${escapeHtml(e)}</li>`).join("")}</ul>`;
+    }
+  } else if (liveError && entry.api_endpoint) {
+    liveRows = `<dl class="prov-dl"><dt>Connexion live</dt><dd>${connBadge("error")}</dd></dl>`;
+  }
+
+  // Fonctionnalités fournies
+  const features = (entry.features_provided || []).slice(0, 4);
+  const featList = features.length > 0
+    ? `<ul class="detail-list">${features.map(f => `<li><span class="detail-key">Fonctionnalité</span>${escapeHtml(f)}</li>`).join("")}</ul>`
+    : "";
+
+  // Alternatives
+  const alts = (entry.alternatives || []).slice(0, 3);
+  const altBadges = alts.map(a => `<span style="font-size:10px;padding:2px 7px;border-radius:999px;background:#f1f5f9;color:#475569">${escapeHtml(a)}</span>`).join(" ");
+
+  // Bouton sync si disponible
+  const syncBtn = entry.finance_sync_endpoint
+    ? `<button class="prov-sync-btn" data-sync="${escapeHtml(entry.finance_sync_endpoint)}" type="button" title="Synchroniser les données financières">↻ Sync finances</button>`
+    : "";
+
   return `
-    <div class="prov-card">
+    <div class="prov-card" data-provider-id="${escapeHtml(entry.id)}" data-scope="${escapeHtml(entry.scope)}" data-status="${escapeHtml(entry.status)}">
       <div class="prov-card-header">
         <div class="prov-card-title">
-          <div class="prov-icon" style="background:${escapeHtml(meta.iconBg)}">${escapeHtml(meta.icon)}</div>
+          <div class="prov-icon" style="background:${escapeHtml(bg)}">${escapeHtml(icon)}</div>
           <div>
-            <p class="prov-name">${escapeHtml(meta.name)}</p>
-            <p class="prov-category">${escapeHtml(meta.category)}</p>
+            <p class="prov-name">${escapeHtml(entry.name)}</p>
+            <p class="prov-category">${escapeHtml(categoryLabel(entry.category))} · ${scope}</p>
           </div>
         </div>
-        ${connBadge(conn)}
+        ${statusBadge}
       </div>
-      <dl class="prov-dl">
-        ${rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${v}</dd>`).join("")}
-      </dl>
-      ${details.length ? `<ul class="detail-list">${details.join("")}</ul>` : ""}
-      <div class="prov-actions" style="margin-top:14px">
-        <a class="prov-link" href="${escapeHtml(meta.consoleUrl)}" target="_blank" rel="noopener noreferrer">↗ Console officielle</a>
+      <p style="font-size:12px;color:var(--muted);margin:0">${escapeHtml(entry.description)}</p>
+      ${infoRows}
+      ${liveRows}
+      ${liveDetails}
+      ${featList}
+      ${alts.length > 0 ? `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><span style="font-size:11px;color:var(--muted)">Alternatives :</span>${altBadges}</div>` : ""}
+      <div class="prov-actions">
+        <a class="prov-link" href="${escapeHtml(entry.console_url)}" target="_blank" rel="noopener noreferrer">↗ Console</a>
+        ${syncBtn}
       </div>
     </div>`;
 }
 
+// ── Résumé par catégorie ─────────────────────────────────────────────────
+function buildCategorySummary(catalogData) {
+  const byCategory = {};
+  for (const entry of catalogData) {
+    if (!byCategory[entry.category]) byCategory[entry.category] = { active: 0, available: 0, testing: 0, inactive: 0 };
+    const cat = byCategory[entry.category];
+    if (cat[entry.status] !== undefined) cat[entry.status]++;
+  }
+  const container = document.getElementById("category-summary");
+  container.innerHTML = Object.entries(byCategory).map(([cat, counts]) => `
+    <div class="cat-pill">
+      <span class="cat-pill-name">${escapeHtml(categoryIcon(cat))} ${escapeHtml(categoryLabel(cat))}</span>
+      <span class="cat-pill-counts">
+        ${counts.active > 0 ? `<span style="color:#166534">${counts.active} actif${counts.active > 1 ? "s" : ""}</span>` : ""}
+        ${counts.testing > 0 ? `<span style="color:#9a3412"> · ${counts.testing} en test</span>` : ""}
+        ${counts.inactive > 0 ? `<span style="color:#94a3b8"> · ${counts.inactive} inactif${counts.inactive > 1 ? "s" : ""}</span>` : ""}
+      </span>
+    </div>`).join("");
+}
+
+// ── Remplissage des selects de migration ────────────────────────────────
+function populateSwitchSelects(catalogData) {
+  const fromSel = document.getElementById("switch-from");
+  const toSel = document.getElementById("switch-to");
+  const byCategory = {};
+  for (const e of catalogData) {
+    byCategory[e.category] = byCategory[e.category] || [];
+    byCategory[e.category].push(e);
+  }
+  for (const [cat, providers] of Object.entries(byCategory)) {
+    const groupLabel = categoryLabel(cat);
+    const fromGrp = document.createElement("optgroup");
+    fromGrp.label = groupLabel;
+    const toGrp = document.createElement("optgroup");
+    toGrp.label = groupLabel;
+    for (const p of providers) {
+      fromGrp.appendChild(new Option(`${p.name} [${p.status}]`, p.id));
+      toGrp.appendChild(new Option(`${p.name} [${p.status}]`, p.id));
+    }
+    fromSel.appendChild(fromGrp);
+    toSel.appendChild(toGrp);
+  }
+}
+
+// ── Chargement du guide de migration ────────────────────────────────────
+async function loadSwitchGuide() {
+  const fromId = document.getElementById("switch-from").value;
+  const toId = document.getElementById("switch-to").value;
+  const result = document.getElementById("switch-guide-result");
+  if (!fromId || !toId) { result.innerHTML = `<p style="color:var(--muted);font-size:13px">Sélectionnez les deux fournisseurs.</p>`; return; }
+  if (fromId === toId) { result.innerHTML = `<p style="color:#9a3412;font-size:13px">Sélectionnez deux fournisseurs différents.</p>`; return; }
+  result.innerHTML = `<p style="color:var(--muted);font-size:13px">Chargement…</p>`;
+  try {
+    const guide = await api(`/api/catalog/switching-guide/${encodeURIComponent(fromId)}/${encodeURIComponent(toId)}`);
+    if (!guide) return;
+    if (guide.detail) { result.innerHTML = `<p style="color:#9a3412;font-size:13px">${escapeHtml(guide.detail)}</p>`; return; }
+
+    const stepsHtml = guide.steps && guide.steps.length > 0
+      ? `<ul class="guide-steps">${guide.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`
+      : `<p style="color:var(--muted);font-size:13px">Procédure détaillée non encore disponible pour cette paire de fournisseurs. Consultez la documentation officielle des deux services.</p>`;
+
+    const risksHtml = guide.risks && guide.risks.length > 0
+      ? `<div class="guide-block"><div class="guide-block-title">⚠ Risques à anticiper</div><ul class="risk-list">${guide.risks.map(r => `<li>${escapeHtml(r)}</li>`).join("")}</ul></div>`
+      : "";
+
+    result.innerHTML = `
+      <h4 style="margin:16px 0 10px;font-size:14px">${escapeHtml(guide.from.name)} → ${escapeHtml(guide.to.name)}</h4>
+      <div class="guide-block">
+        <div class="guide-block-title">📋 Étapes</div>
+        ${stepsHtml}
+      </div>
+      <div class="guide-block">
+        <div class="guide-block-title">💾 Migration des données</div>
+        <p style="margin:0;font-size:13px">${escapeHtml(guide.data_migration)}</p>
+      </div>
+      <div class="guide-block">
+        <div class="guide-block-title">⏱ Interruption de service</div>
+        <p style="margin:0;font-size:13px">${escapeHtml(guide.downtime)}</p>
+      </div>
+      ${risksHtml}
+      <div class="guide-block">
+        <div class="guide-block-title">↩ Retour arrière</div>
+        <p style="margin:0;font-size:13px">${escapeHtml(guide.rollback)}</p>
+      </div>
+      ${guide.new_env_required && guide.new_env_required.length > 0
+        ? `<div class="guide-block"><div class="guide-block-title">🔑 Variables requises pour ${escapeHtml(guide.to.name)}</div>
+           <p style="margin:0;font-size:12px">${guide.new_env_required.map(v => `<code style="margin:2px;display:inline-block">${escapeHtml(v)}</code>`).join("")}</p></div>`
+        : ""}
+      <p style="font-size:11px;color:var(--muted);margin-top:12px">⚠ Ce guide est indicatif. Toute migration nécessite une validation humaine et une sauvegarde préalable des données.</p>`;
+  } catch (err) {
+    result.innerHTML = `<p style="color:#9a3412;font-size:13px">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+// ── Synchronisation financière ───────────────────────────────────────────
+async function handleSync(endpoint) {
+  const csrfCookie = document.cookie.split("; ").find(item =>
+    ["__Host-bsadmin_csrf", "bsadmin_csrf"].includes(item.split("=")[0]));
+  const csrfToken = csrfCookie ? decodeURIComponent(csrfCookie.split("=")[1]) : "";
+  const btn = document.querySelector(`[data-sync="${endpoint}"]`);
+  if (btn) { btn.disabled = true; btn.textContent = "↻ En cours…"; }
+  try {
+    const r = await api(endpoint, { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {} });
+    if (r) alert(`Synchronisation terminée : ${r.created_or_updated ?? 0} entrée(s) mise(s) à jour.`);
+  } catch (err) {
+    alert(`Erreur de synchronisation : ${err.message}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "↻ Sync finances"; }
+  }
+}
+
+// ── Filtrage des cartes ──────────────────────────────────────────────────
+let currentFilter = "all";
+function applyFilter(filter) {
+  currentFilter = filter;
+  const cards = document.querySelectorAll("[data-provider-id]");
+  for (const card of cards) {
+    const scope = card.dataset.scope;
+    const status = card.dataset.status;
+    let visible = true;
+    if (filter === "admin") visible = scope === "admin" || scope === "both";
+    else if (filter === "commercial") visible = scope === "commercial" || scope === "both";
+    else if (filter === "active") visible = status === "active";
+    card.style.display = visible ? "" : "none";
+  }
+}
+
+// ── Chargement principal ─────────────────────────────────────────────────
+let catalogData = [];
+
 async function loadProviders() {
   const grid = document.getElementById("providers-grid");
   try {
-    const me = await api("/api/me");
-    if (!me) return;
+    const [me, catalog] = await Promise.all([api("/api/me"), api("/api/catalog/providers")]);
+    if (!me || !catalog) return;
     document.getElementById("session-email").textContent = me.email;
+    catalogData = catalog;
 
-    const results = await Promise.allSettled(
-      PROVIDERS_META.map(m => m.endpoint ? api(m.endpoint) : Promise.resolve(null))
+    buildCategorySummary(catalog);
+    populateSwitchSelects(catalog);
+
+    // Charger les données live pour les fournisseurs qui ont un endpoint
+    const liveResults = await Promise.allSettled(
+      catalog.map(e => e.api_endpoint ? api(e.api_endpoint) : Promise.resolve(null))
     );
 
-    grid.innerHTML = PROVIDERS_META.map((meta, i) => {
-      const r = results[i];
-      const data = r.status === "fulfilled" ? r.value : null;
-      const error = r.status === "rejected" ? String(r.reason?.message || r.reason) : null;
-      return buildCard(meta, data, error);
+    grid.innerHTML = catalog.map((entry, i) => {
+      const r = liveResults[i];
+      const liveData = r.status === "fulfilled" ? r.value : null;
+      const liveError = r.status === "rejected" ? String(r.reason?.message || r.reason) : null;
+      return buildCard(entry, liveData, liveError);
     }).join("");
 
     document.getElementById("updated-at").textContent = new Date().toLocaleString("fr-FR");
+    applyFilter(currentFilter);
+
+    // Attacher les boutons de sync
+    for (const btn of document.querySelectorAll(".prov-sync-btn")) {
+      btn.addEventListener("click", () => handleSync(btn.dataset.sync));
+    }
   } catch (err) {
-    document.getElementById("data-notice").innerHTML = `<strong>Erreur</strong><span>${escapeHtml(err.message)}</span>`;
+    document.getElementById("data-notice").innerHTML =
+      `<strong>Erreur</strong><span>${escapeHtml(err.message)}</span>`;
     grid.innerHTML = "";
   }
 }
 
+// ── Tabs ─────────────────────────────────────────────────────────────────
+for (const tab of document.querySelectorAll(".view-tab")) {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".view-tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    const view = tab.dataset.view;
+    const isProvView = view !== "migration";
+    document.getElementById("view-providers").style.display = isProvView ? "" : "none";
+    document.getElementById("view-migration").style.display = isProvView ? "none" : "";
+    if (isProvView) applyFilter(view);
+  });
+}
+
+// ── Guide de migration ───────────────────────────────────────────────────
+document.getElementById("switch-load-btn").addEventListener("click", loadSwitchGuide);
+
+// ── Déconnexion ──────────────────────────────────────────────────────────
 async function handleLogout() {
-  const csrfCookie = document.cookie.split("; ").find(item => ["__Host-bsadmin_csrf", "bsadmin_csrf"].includes(item.split("=")[0]));
+  const csrfCookie = document.cookie.split("; ").find(item =>
+    ["__Host-bsadmin_csrf", "bsadmin_csrf"].includes(item.split("=")[0]));
   const csrfToken = csrfCookie ? decodeURIComponent(csrfCookie.split("=")[1]) : "";
   await api("/auth/logout", { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {} });
   window.location.assign(`${API_BASE}/auth/login`);

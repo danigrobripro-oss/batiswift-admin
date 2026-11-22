@@ -24,6 +24,7 @@ from app.api.cockpit import router as cockpit_router
 from app.api.health import router as health_router
 from app.api.me import router as me_router
 from app.api.providers import router as providers_router
+from app.api.providers_catalog import router as catalog_router
 from app.auth.routes import router as auth_router
 from app.auth.webauthn_routes import router as webauthn_router
 from app.config import Settings, get_settings
@@ -161,8 +162,10 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     application.include_router(cockpit_router)
     application.include_router(agent_router)
     application.include_router(providers_router)
+    application.include_router(catalog_router)
     frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
     if frontend_dir.is_dir():
+
         @application.get("/")
         async def serve_index() -> FileResponse:
             return FileResponse(frontend_dir / "index.html")
