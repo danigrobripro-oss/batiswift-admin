@@ -90,6 +90,43 @@ function renderInfrastructure(infrastructure) {
   `;
 }
 
+function renderMarketplace(marketplace) {
+  const container = $("tier-grid");
+  if (!container) return;
+  const tiers = marketplace?.price_tiers || {};
+  const entries = Object.entries(tiers);
+  if (entries.length === 0) {
+    container.innerHTML = `<div style="grid-column: 1/-1; padding: 16px; color: var(--muted); background: var(--surface); border-radius: 12px; border: 1px solid var(--line);">En attente de connexion avec le backend commercial Agent BTP.</div>`;
+    return;
+  }
+  container.innerHTML = entries.map(([key, t]) => `
+    <article class="tier-card">
+      <div class="tier-price">${t.price_eur} € <span>/ lead</span></div>
+      <div class="tier-label">${escapeHtml(t.label)}</div>
+      <div class="tier-stats">
+        <div><span>Total leads :</span> <strong>${t.total_leads || 0}</strong></div>
+        <div><span>Ventes :</span> <strong>${t.sales_count || 0}</strong></div>
+        <div><span>CA généré :</span> <strong style="color:var(--success)">${(t.revenue_eur || 0).toLocaleString("fr-FR")} €</strong></div>
+      </div>
+    </article>
+  `).join("");
+}
+
+function renderAlerts(alerts) {
+  const container = $("alerts-area");
+  if (!container) return;
+  if (!alerts || alerts.length === 0) {
+    container.innerHTML = "";
+    return;
+  }
+  container.innerHTML = alerts.map(a => `
+    <div class="alert-card ${escapeHtml(a.level || 'info')}">
+      <span class="alert-icon">${a.level === 'critical' ? '🚨' : a.level === 'warning' ? '⚠️' : 'ℹ️'}</span>
+      <div><strong>${escapeHtml(a.title || 'Alerte')} :</strong> ${escapeHtml(a.message || '')}</div>
+    </div>
+  `).join("");
+}
+
 async function loadCockpit() {
   const refresh = $("refresh-btn");
   refresh.disabled = true;
@@ -102,6 +139,8 @@ async function loadCockpit() {
     if (!cockpit) return;
     renderMetrics("financial-grid", cockpit.financial);
     renderMetrics("commercial-grid", cockpit.commercial);
+    renderMarketplace(cockpit.marketplace);
+    renderAlerts(cockpit.infrastructure?.alerts);
     renderProviders(cockpit.providers);
     renderInfrastructure(cockpit.infrastructure);
     $("agent-summary").textContent =

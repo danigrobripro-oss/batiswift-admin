@@ -137,6 +137,21 @@ PROVIDER_CATALOG: list[ProviderEntry] = [
         alternatives=["sumup", "mollie", "adyen"],
         scope="commercial",
     ),
+    # ── Gemini (Google AI) ────────────────────────────────────────────────
+    ProviderEntry(
+        id="gemini",
+        name="Google Gemini AI",
+        category="ai",
+        description=(
+            "Moteur multimodal principal pour la qualification des demandes clients, "
+            "la classification des projets BTP et l'évaluation de la qualité des leads."
+        ),
+        console_url="https://aistudio.google.com/app/apikey",
+        required_env=["GEMINI_API_KEY"],
+        features_provided=["lead_qualification", "project_classification", "quality_scoring", "estimation"],
+        alternatives=["mistral", "openai", "anthropic"],
+        scope="commercial",
+    ),
     # ── Mistral AI ─────────────────────────────────────────────────────────
     ProviderEntry(
         id="mistral",
@@ -165,6 +180,18 @@ PROVIDER_CATALOG: list[ProviderEntry] = [
         required_env=["BREVO_API_KEY"],
         features_provided=["transactional_email", "marketing_email"],
         alternatives=["sendgrid", "mailgun", "postmark", "resend"],
+        scope="commercial",
+    ),
+    # ── Infobip ────────────────────────────────────────────────────────────
+    ProviderEntry(
+        id="infobip",
+        name="Infobip (SMS & Alertes)",
+        category="email",
+        description="Passerelle SMS et notifications push/téléphoniques pour les alertes chantiers et artisans.",
+        console_url="https://portal.infobip.com/",
+        required_env=["INFOBIP_API_KEY"],
+        features_provided=["sms_alerts", "artisan_notifications"],
+        alternatives=["twilio", "vonage", "ovh_telecom"],
         scope="commercial",
     ),
     # ── GitHub ─────────────────────────────────────────────────────────────

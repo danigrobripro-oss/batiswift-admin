@@ -25,6 +25,7 @@ from app.api.health import router as health_router
 from app.api.me import router as me_router
 from app.api.providers import router as providers_router
 from app.api.providers_catalog import router as catalog_router
+from app.audit_checklist import router as audit_router
 from app.auth.routes import router as auth_router
 from app.auth.webauthn_routes import router as webauthn_router
 from app.config import Settings, get_settings
@@ -161,6 +162,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     application.include_router(me_router)
     application.include_router(cockpit_router)
     application.include_router(agent_router)
+    application.include_router(audit_router)
     application.include_router(providers_router)
     application.include_router(catalog_router)
     frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
@@ -168,6 +170,13 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
 
         @application.get("/")
         async def serve_index() -> FileResponse:
+            return FileResponse(frontend_dir / "index.html")
+
+        @application.get("/{page:path}.html")
+        async def serve_page(page: str) -> FileResponse:
+            target = frontend_dir / f"{page}.html"
+            if target.is_file():
+                return FileResponse(target)
             return FileResponse(frontend_dir / "index.html")
 
         application.mount("/css", StaticFiles(directory=str(frontend_dir / "css")), name="css")

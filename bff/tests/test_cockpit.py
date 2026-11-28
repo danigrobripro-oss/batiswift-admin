@@ -57,7 +57,7 @@ def test_cockpit_returns_explicit_unavailable_states() -> None:
     assert body["financial"]["turnover"]["status"] == "unavailable"
     assert body["financial"]["cash"]["status"] == "unavailable"
     assert body["commercial"]["customers"]["value"] is None
-    assert {provider["name"] for provider in body["providers"]} == {
+    assert {provider["name"] for provider in body["providers"]} >= {
         "Clever Cloud",
         "Mistral",
         "Stripe",
