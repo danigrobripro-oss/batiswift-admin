@@ -4,10 +4,38 @@ from __future__ import annotations
 
 import asyncio
 from decimal import Decimal
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
+
+import httpx
 
 from app.api.cockpit import calculate_management_result
 from app.providers.commercial import fetch_commercial_summary
+
+
+class FakeResp:
+    def __init__(self, data, status=200):
+        self.data = data
+        self.status_code = status
+
+    def json(self):
+        return self.data
+
+
+class FakeClient:
+    def __init__(self, responses):
+        self.responses = responses
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args):
+        return None
+
+    async def get(self, path):
+        response = self.responses[path]
+        if isinstance(response, Exception):
+            raise response
+        return response
 
 
 def test_calculate_management_result():
@@ -35,45 +63,81 @@ def test_commercial_adapter_success():
             "faible": 15,
         },
         "price_tiers": {
-            "depannage": {"label": "Dépannage", "price_eur": 5, "total_leads": 20, "sales_count": 18, "revenue_eur": 90.0},
-            "intermediaire": {"label": "Intermédiaire", "price_eur": 10, "total_leads": 35, "sales_count": 25, "revenue_eur": 250.0},
-            "projet_moyen": {"label": "Projet moyen", "price_eur": 30, "total_leads": 40, "sales_count": 20, "revenue_eur": 600.0},
-            "gros_projet": {"label": "Gros projet", "price_eur": 50, "total_leads": 15, "sales_count": 8, "revenue_eur": 400.0},
-            "construction_complete": {"label": "Construction", "price_eur": 100, "total_leads": 10, "sales_count": 4, "revenue_eur": 400.0},
+            "depannage": {
+                "label": "Dépannage",
+                "price_eur": 5,
+                "total_leads": 20,
+                "sales_count": 18,
+                "revenue_eur": 90.0,
+            },
+            "intermediaire": {
+                "label": "Intermédiaire",
+                "price_eur": 10,
+                "total_leads": 35,
+                "sales_count": 25,
+                "revenue_eur": 250.0,
+            },
+            "projet_moyen": {
+                "label": "Projet moyen",
+                "price_eur": 30,
+                "total_leads": 40,
+                "sales_count": 20,
+                "revenue_eur": 600.0,
+            },
+            "gros_projet": {
+                "label": "Gros projet",
+                "price_eur": 50,
+                "total_leads": 15,
+                "sales_count": 8,
+                "revenue_eur": 400.0,
+            },
+            "construction_complete": {
+                "label": "Construction",
+                "price_eur": 100,
+                "total_leads": 10,
+                "sales_count": 4,
+                "revenue_eur": 400.0,
+            },
         },
         "sectors": {"btp": 100, "energie": 15, "industrie": 5},
         "departments": {"75": 40, "69": 25, "13": 20},
-        "payments": {"total_attempts": 80, "succeeded": 75, "failed": 3, "refunded": 2, "canceled": 0},
+        "payments": {
+            "total_attempts": 80,
+            "succeeded": 75,
+            "failed": 3,
+            "refunded": 2,
+            "canceled": 0,
+        },
     }
 
-    class FakeResp:
-        def __init__(self, d, status=200):
-            self._d = d
-            self.status_code = status
-
-        def json(self):
-            return self._d
-
     async def run():
-        mock_client = AsyncMock()
-        async def fake_get(path, *args, **kwargs):
-            if "/api/admin/marketplace/metrics" in path:
-                return FakeResp(mock_metrics)
-            if "/api/admin/stats" in path:
-                return FakeResp({"total_artisans": 52, "total_leads": 120, "leads_disponibles": 45, "leads_vendus": 75})
-            if "/api/admin/stripe/subscriptions" in path:
-                return FakeResp([{"status": "active"}, {"status": "active"}])
-            return FakeResp({}, 404)
-
-        mock_client.get = AsyncMock(side_effect=fake_get)
-
-        with patch("app.providers.commercial.httpx.AsyncClient") as mock_client_cls:
-            mock_client_cls.return_value.__aenter__.return_value = mock_client
-            mock_client_cls.return_value.__aexit__.return_value = None
-
+        fake_client = FakeClient({
+            "/api/admin/marketplace/metrics": FakeResp(mock_metrics),
+            "/api/admin/stats": FakeResp({
+                "total_artisans": 52,
+                "total_leads": 120,
+                "leads_disponibles": 45,
+                "leads_vendus": 75,
+            }),
+            "/api/admin/stripe/subscriptions": FakeResp([
+                {"status": "active"},
+                {"status": "active"},
+            ]),
+        })
+        with patch(
+            "app.providers.commercial.httpx.AsyncClient",
+            return_value=fake_client,
+        ) as client_factory:
             res = await fetch_commercial_summary("http://localhost:8000", "test-secret")
 
-            assert res["connection"] == "configured"
+            assert client_factory.call_args.kwargs["headers"] == {
+                "X-Admin-Secret": "test-secret"
+            }
+            assert res["connection"] == "connected"
+            assert all(
+                component["status"] == "available"
+                for component in res["components"].values()
+            )
             assert res["total_leads"] == 120
             assert res["leads_available"] == 45
             assert res["leads_sold"] == 75
@@ -92,16 +156,20 @@ def test_commercial_adapter_success():
 
 def test_commercial_adapter_graceful_fallback():
     async def run():
-        mock_client = AsyncMock()
-        mock_client.get = AsyncMock(side_effect=Exception("Connexion réseau refusée"))
-
-        with patch("app.providers.commercial.httpx.AsyncClient") as mock_client_cls:
-            mock_client_cls.return_value.__aenter__.return_value = mock_client
-            mock_client_cls.return_value.__aexit__.return_value = None
-
+        failure = httpx.ConnectError("Connexion réseau refusée")
+        fake_client = FakeClient({
+            "/api/admin/marketplace/metrics": failure,
+            "/api/admin/stats": failure,
+            "/api/admin/stripe/subscriptions": failure,
+        })
+        with patch(
+            "app.providers.commercial.httpx.AsyncClient",
+            return_value=fake_client,
+        ):
             res = await fetch_commercial_summary("http://invalid-url:9999", "secret")
-            assert res["connection"] in ("configured", "error")
+            assert res["connection"] == "error"
             assert len(res["errors"]) > 0
+            assert res["components"]["marketplace_metrics"]["status"] == "unreachable"
             assert res["total_leads"] is None
 
     asyncio.run(run())

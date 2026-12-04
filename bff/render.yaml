@@ -30,6 +30,16 @@ services:
         value: "2"
       - key: COOKIE_SECURE
         value: "true"
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: WEBAUTHN_RP_ID
+        sync: false
+      - key: WEBAUTHN_RP_NAME
+        value: BâtiSwift Admin
+      - key: WEBAUTHN_ORIGIN
+        sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: MISTRAL_API_KEY
@@ -43,8 +53,6 @@ services:
       - key: AGENT_BTP_API_URL
         value: https://agent-btp.onrender.com
       - key: AGENT_BTP_API_KEY
-        sync: false
-      - key: ALLOWED_HOSTS
         sync: false
       - key: LOG_LEVEL
         value: INFO

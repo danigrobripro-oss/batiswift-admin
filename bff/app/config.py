@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -125,6 +126,30 @@ class Settings(BaseSettings):
             problems.append("COOKIE_SECURE doit être activé en production")
         if self.debug:
             problems.append("DEBUG doit être désactivé en production")
+        if not self.allowed_hosts_list:
+            problems.append("ALLOWED_HOSTS doit être configuré en production")
+
+        rp_id = self.webauthn_rp_id.strip().lower().rstrip(".")
+        if not rp_id or rp_id == "localhost" or "." not in rp_id:
+            problems.append("WEBAUTHN_RP_ID doit correspondre au domaine de production")
+        if not self.webauthn_origins_list:
+            problems.append("WEBAUTHN_ORIGIN doit être configuré en production")
+        for origin in self.webauthn_origins_list:
+            parsed_origin = urlsplit(origin)
+            host = (parsed_origin.hostname or "").lower().rstrip(".")
+            if (
+                parsed_origin.scheme != "https"
+                or not host
+                or parsed_origin.path not in ("", "/")
+                or parsed_origin.query
+                or parsed_origin.fragment
+                or not rp_id
+                or (host != rp_id and not host.endswith("." + rp_id))
+            ):
+                problems.append(
+                    "WEBAUTHN_ORIGIN doit être HTTPS et appartenir au domaine WEBAUTHN_RP_ID"
+                )
+                break
 
         if problems:
             raise ValueError("Configuration de production invalide : " + " ; ".join(problems))

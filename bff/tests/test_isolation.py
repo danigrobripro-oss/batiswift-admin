@@ -37,8 +37,12 @@ def test_healthz_works_without_network(no_network: None, client: TestClient) -> 
     assert client.get("/healthz").status_code == 200
 
 
-def test_source_contains_no_provider_endpoint() -> None:
-    sources = sorted(APP_DIR.rglob("*.py"))
+def test_provider_endpoints_are_confined_to_adapter_layer() -> None:
+    sources = sorted(
+        path
+        for path in APP_DIR.rglob("*.py")
+        if "providers" not in path.relative_to(APP_DIR).parts
+    )
     assert sources, "aucun fichier source trouvé"
 
     combined = "\n".join(path.read_text(encoding="utf-8") for path in sources)

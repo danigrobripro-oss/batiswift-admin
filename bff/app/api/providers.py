@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.db.models import ProviderSyncLog
+from app.db.models import FinancialEntry, ProviderSyncLog
+from app.errors import ServiceUnavailableError
 from app.finance_adapters.clevercloud import sync_clevercloud as sync_cc_entries
 from app.finance_adapters.mistral import sync_mistral as sync_mistral_entries
 from app.finance_adapters.stripe import sync_stripe as sync_stripe_entries
@@ -16,9 +22,18 @@ from app.providers.clevercloud import fetch_summary as fetch_clevercloud
 from app.providers.commercial import fetch_commercial_summary
 from app.providers.mistral import fetch_summary as fetch_mistral
 from app.providers.stripe import fetch_summary as fetch_stripe
-from app.security import current_session, require_session
+from app.security import current_session, require_csrf, require_session
 
 router = APIRouter(tags=["providers"])
+
+
+class ManualFinancialEntryPayload(BaseModel):
+    category: Literal["revenue", "expense"]
+    provider: str = Field(min_length=1, max_length=60)
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    currency: str = Field(default="EUR", min_length=3, max_length=10)
+    period: str | None = Field(default=None, max_length=20)
+    description: str | None = Field(default=None, max_length=90)
 
 
 async def _record_sync(
@@ -271,3 +286,101 @@ async def stripe_payments(request: Request) -> dict:
 async def stripe_subscriptions(request: Request) -> dict:
     data = await stripe_provider(request)
     return {"subscriptions": data.get("subscriptions", [])}
+
+
+@router.get("/api/finance/entries")
+async def list_financial_entries(request: Request) -> dict:
+    await current_session(request)
+    require_session(request)
+    services = request.app.state.services
+    engine = getattr(services, "engine", None) if services is not None else None
+    if engine is None:
+        return {
+            "database_configured": False,
+            "entries": [],
+            "summary": {"revenue_eur": 0.0, "expenses_eur": 0.0},
+        }
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as session:
+        rows = (
+            await session.execute(
+                select(FinancialEntry)
+                .order_by(FinancialEntry.collected_at.desc(), FinancialEntry.id.desc())
+                .limit(100)
+            )
+        ).scalars().all()
+    entries = []
+    revenue_total = Decimal("0")
+    expenses_total = Decimal("0")
+    for row in rows:
+        amt = Decimal(row.amount)
+        if row.category == "revenue":
+            revenue_total += amt
+        elif row.category in {"expense", "fee", "refund"}:
+            expenses_total += amt
+        entries.append({
+            "id": row.id,
+            "category": row.category,
+            "provider": row.provider,
+            "amount": float(amt),
+            "currency": row.currency,
+            "period": row.period,
+            "status": row.status,
+            "source": row.source,
+            "occurred_at": row.occurred_at.isoformat() if row.occurred_at else None,
+            "collected_at": row.collected_at.isoformat() if row.collected_at else None,
+        })
+    return {
+        "database_configured": True,
+        "entries": entries,
+        "summary": {
+            "revenue_eur": float(revenue_total),
+            "expenses_eur": float(expenses_total),
+        },
+    }
+
+
+@router.post("/api/finance/entries", status_code=201)
+async def create_manual_financial_entry(
+    request: Request,
+    payload: ManualFinancialEntryPayload,
+) -> dict:
+    await current_session(request)
+    context = require_session(request)
+    require_csrf(request, context)
+    services = request.app.state.services
+    engine = getattr(services, "engine", None) if services is not None else None
+    if engine is None:
+        raise ServiceUnavailableError(
+            detail="Base de données non configurée pour la saisie financière manuelle."
+        )
+    provider = payload.provider.strip()
+    desc = (payload.description or "").strip()
+    source = f"manual:{desc}" if desc else "manual"
+    entry = FinancialEntry(
+        category=payload.category,
+        provider=provider,
+        amount=payload.amount,
+        currency=payload.currency.strip().upper(),
+        period=payload.period.strip() if payload.period else None,
+        occurred_at=datetime.now(UTC),
+        external_ref=f"manual:{uuid4().hex}",
+        status="manual",
+        source=source[:120],
+    )
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as session:
+        session.add(entry)
+        await session.commit()
+        await session.refresh(entry)
+    return {
+        "id": entry.id,
+        "category": entry.category,
+        "provider": entry.provider,
+        "amount": float(entry.amount),
+        "currency": entry.currency,
+        "period": entry.period,
+        "status": entry.status,
+        "source": entry.source,
+        "occurred_at": entry.occurred_at.isoformat() if entry.occurred_at else None,
+    }

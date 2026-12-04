@@ -85,6 +85,9 @@ def test_bootstrap_refuses_production_without_double_confirmation(
         "OIDC_REDIRECT_URI": "https://admin.test/auth/callback",
         "OIDC_EXPECTED_ACR": "2",
         "COOKIE_SECURE": "true",
+        "ALLOWED_HOSTS": "admin.test",
+        "WEBAUTHN_RP_ID": "admin.test",
+        "WEBAUTHN_ORIGIN": "https://admin.test",
     }.items():
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("BOOTSTRAP_ALLOW_PROD", raising=False)

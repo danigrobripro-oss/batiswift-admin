@@ -22,6 +22,9 @@ _PRODUCTION = {
     "oidc_redirect_uri": "https://admin.test/auth/callback",
     "oidc_expected_acr": "2",
     "cookie_secure": True,
+    "allowed_hosts": "admin.test,testserver",
+    "webauthn_rp_id": "admin.test",
+    "webauthn_origin": "https://admin.test",
 }
 
 

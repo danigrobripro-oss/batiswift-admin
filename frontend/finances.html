@@ -5,32 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BâtiSwift Admin — Finances</title>
   <link rel="stylesheet" href="/css/cockpit.css">
-  <style>
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { background: var(--background); color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); }
-    td { padding: 11px 12px; border-bottom: 1px solid var(--line); }
-    tr:last-child td { border-bottom: 0; }
-    .amount { text-align: right; font-variant-numeric: tabular-nums; }
-    .badge { display: inline-block; border-radius: 999px; padding: 3px 9px; font-size: 10px; font-weight: 600; }
-    .badge-green { background: #dcfce7; color: #166534; }
-    .badge-orange { background: #fff7ed; color: #9a3412; }
-    .badge-red { background: #fee2e2; color: #991b1b; }
-    .badge-grey { background: #f1f5f9; color: #475569; }
-    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
-    .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
-    .kpi-label { font-size: 11px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .07em; }
-    .kpi-value { font-size: 28px; font-weight: 750; letter-spacing: -.03em; }
-    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
-    .kpi-value.positive { color: var(--success); }
-    .kpi-value.negative { color: #c0392b; }
-    .sync-row { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 16px; align-items: center; }
-    .sync-btn { border: 0; border-radius: 9px; background: var(--violet); color: #fff; padding: 9px 14px; cursor: pointer; font-size: 12px; }
-    .sync-btn:disabled { opacity: .5; cursor: default; }
-    .source-tag { font-size: 10px; color: var(--muted); background: var(--background); border-radius: 5px; padding: 2px 6px; }
-    @media (max-width: 1100px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 640px) { .kpi-row { grid-template-columns: 1fr; } }
-  </style>
+  <link rel="stylesheet" href="/css/finances.css">
 </head>
 <body>
 <div class="app-shell">
@@ -133,173 +108,45 @@
         </table>
       </div>
     </section>
+
+    <!-- Saisie manuelle & registre financier -->
+    <section class="domain" style="margin-top:20px">
+      <div class="section-heading">
+        <div><p class="eyebrow">Registre interne</p><h2>Saisie manuelle &amp; écritures enregistrées</h2></div>
+        <span class="status-pill" id="entries-status">Chargement…</span>
+      </div>
+      <div class="panel table-wrap">
+        <form id="manual-entry-form" class="manual-form">
+          <label class="manual-field">Catégorie
+            <select id="entry-category" required>
+              <option value="expense">Dépense</option>
+              <option value="revenue">Recette</option>
+            </select>
+          </label>
+          <label class="manual-field">Prestataire
+            <input id="entry-provider" type="text" placeholder="Ex: Scaleway, Brevo…" maxlength="60" required>
+          </label>
+          <label class="manual-field">Montant (€)
+            <input id="entry-amount" type="number" step="0.01" min="0.01" placeholder="0.00" required>
+          </label>
+          <label class="manual-field">Période
+            <input id="entry-period" type="text" placeholder="2026-12" maxlength="20">
+          </label>
+          <label class="manual-field">Description
+            <input id="entry-description" type="text" placeholder="Libellé facture / écriture" maxlength="90">
+          </label>
+          <button class="sync-btn" id="entry-submit-btn" type="submit">Enregistrer</button>
+        </form>
+        <div class="manual-status" id="entries-notice" style="display:none"></div>
+        <table>
+          <thead><tr><th>Date</th><th>Catégorie</th><th>Prestataire</th><th>Période</th><th>Source</th><th class="amount">Montant</th><th>Statut</th></tr></thead>
+          <tbody id="entries-body"><tr><td colspan="7" style="color:var(--muted);text-align:center;padding:24px">Chargement…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 </div>
 
-<script>
-const API_BASE = (() => {
-  const configured = localStorage.getItem("BATISWIFT_BFF_URL");
-  if (configured) return configured.replace(/\/$/, "");
-  return window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-    ? "http://127.0.0.1:8001"
-    : window.location.origin;
-})();
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>'"]/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#039;", '"': "&quot;" }[c]));
-}
-
-function fmtAmount(cents, currency = "eur") {
-  if (cents == null) return "—";
-  return (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: currency.toUpperCase() });
-}
-
-function fmtDate(ts) {
-  if (!ts) return "—";
-  return new Date(typeof ts === "number" ? ts * 1000 : ts).toLocaleDateString("fr-FR");
-}
-
-function badge(status) {
-  const map = {
-    succeeded: ["green", "Encaissé"],
-    paid: ["green", "Payé"],
-    active: ["green", "Actif"],
-    trialing: ["green", "Essai"],
-    pending: ["orange", "En attente"],
-    failed: ["red", "Échoué"],
-    canceled: ["grey", "Annulé"],
-    past_due: ["red", "En retard"],
-  };
-  const [cls, label] = map[status] || ["grey", status];
-  return `<span class="badge badge-${cls}">${escapeHtml(label)}</span>`;
-}
-
-async function api(path, options = {}) {
-  const r = await fetch(`${API_BASE}${path}`, { credentials: "include", cache: "no-store", ...options });
-  if (r.status === 401) { window.location.assign(`${API_BASE}/auth/login?next=${encodeURIComponent("/finances.html")}`); return null; }
-  if (!r.ok) throw new Error(`Erreur API ${r.status}`);
-  return r.status === 204 ? null : r.json();
-}
-
-async function loadFinances() {
-  try {
-    const me = await api("/api/me");
-    if (!me) return;
-    document.getElementById("session-email").textContent = me.email;
-
-    const cockpit = await api("/api/cockpit");
-    if (cockpit) {
-      const f = cockpit.financial;
-      if (f.turnover?.value != null) {
-        document.getElementById("kpi-ca").textContent = fmtAmount(Math.round(f.turnover.value * 100));
-        document.getElementById("kpi-ca-sub").textContent = "Source : Stripe";
-      }
-      if (f.cash?.value != null) {
-        document.getElementById("kpi-cash").textContent = fmtAmount(Math.round(f.cash.value * 100));
-        document.getElementById("kpi-cash-sub").textContent = "Source : Stripe";
-      }
-    }
-
-    const stripe = await api("/api/providers/stripe");
-    if (!stripe || stripe.connection === "not_configured") {
-      document.getElementById("payments-status").textContent = "Stripe non configuré";
-      document.getElementById("subs-status").textContent = "Stripe non configuré";
-      document.getElementById("payments-body").innerHTML = `<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:24px">Clé Stripe non configurée — renseigner STRIPE_SECRET_KEY.</td></tr>`;
-      document.getElementById("subs-body").innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px">Clé Stripe non configurée.</td></tr>`;
-      return;
-    }
-
-    // Payments
-    const payments = stripe.payments || [];
-    document.getElementById("payments-status").textContent = `${payments.length} paiement(s)`;
-    document.getElementById("payments-body").innerHTML = payments.length === 0
-      ? `<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:24px">Aucun paiement.</td></tr>`
-      : payments.map(p => `
-        <tr>
-          <td>${fmtDate(p.created)}</td>
-          <td>${escapeHtml(p.description || "—")}</td>
-          <td>${escapeHtml(p.customer_email || p.customer || "—")}</td>
-          <td class="amount">${fmtAmount(p.amount, p.currency)}</td>
-          <td class="amount">${fmtAmount(p.fee)}</td>
-          <td>${badge(p.status)}</td>
-        </tr>`).join("");
-
-    // Subscriptions
-    const subs = stripe.subscriptions || [];
-    document.getElementById("subs-status").textContent = `${subs.length} abonnement(s)`;
-    document.getElementById("subs-body").innerHTML = subs.length === 0
-      ? `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px">Aucun abonnement.</td></tr>`
-      : subs.map(s => `
-        <tr>
-          <td>${escapeHtml(s.customer_email || s.customer || "—")}</td>
-          <td>${escapeHtml(s.plan_name || s.price || "—")}</td>
-          <td>${badge(s.status)}</td>
-          <td class="amount">${fmtAmount(s.amount, s.currency)} / ${escapeHtml(s.interval || "—")}</td>
-          <td>${fmtDate(s.current_period_end)}</td>
-        </tr>`).join("");
-
-    // Refunds
-    const refunds = stripe.refunds || [];
-    document.getElementById("refunds-status").textContent = `${refunds.length} remboursement(s)`;
-    document.getElementById("refunds-body").innerHTML = refunds.length === 0
-      ? `<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:24px">Aucun remboursement.</td></tr>`
-      : refunds.map(r => `
-        <tr>
-          <td>${fmtDate(r.created)}</td>
-          <td>${escapeHtml(r.charge || r.payment_intent || "—")}</td>
-          <td>${escapeHtml(r.reason || "—")}</td>
-          <td class="amount">${fmtAmount(r.amount, r.currency)}</td>
-        </tr>`).join("");
-
-    document.getElementById("updated-at").textContent = new Date().toLocaleString("fr-FR");
-  } catch (err) {
-    document.getElementById("data-notice").innerHTML = `<strong>Erreur</strong><span>${escapeHtml(err.message)}</span>`;
-  }
-}
-
-async function syncStripe() {
-  const btn = document.getElementById("sync-stripe-btn");
-  btn.disabled = true;
-  btn.textContent = "Synchronisation…";
-  try {
-    const r = await api("/api/finance/sync/stripe", { method: "POST" });
-    if (r) btn.textContent = `✓ ${r.created_or_updated} entrée(s)`;
-    setTimeout(() => { btn.textContent = "↻ Synchro. Stripe"; btn.disabled = false; }, 3000);
-  } catch (e) {
-    btn.textContent = "Erreur";
-    setTimeout(() => { btn.textContent = "↻ Synchro. Stripe"; btn.disabled = false; }, 3000);
-  }
-}
-
-async function syncCC() {
-  const btn = document.getElementById("sync-cc-btn");
-  btn.disabled = true;
-  btn.textContent = "Synchronisation…";
-  try {
-    const r = await api("/api/finance/sync/clevercloud", { method: "POST" });
-    if (r) btn.textContent = `✓ ${r.created_or_updated} entrée(s)`;
-    setTimeout(() => { btn.textContent = "↻ Synchro. Clever Cloud"; btn.disabled = false; }, 3000);
-  } catch (e) {
-    btn.textContent = "Erreur";
-    setTimeout(() => { btn.textContent = "↻ Synchro. Clever Cloud"; btn.disabled = false; }, 3000);
-  }
-}
-
-async function handleLogout() {
-  const csrfCookie = document.cookie.split("; ").find(item => {
-    const name = item.split("=")[0];
-    return name === "__Host-bsadmin_csrf" || name === "bsadmin_csrf";
-  });
-  const csrfToken = csrfCookie ? decodeURIComponent(csrfCookie.split("=")[1]) : "";
-  await api("/auth/logout", { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {} });
-  window.location.assign(`${API_BASE}/auth/login?next=${encodeURIComponent("/finances.html")}`);
-}
-
-document.getElementById("sync-stripe-btn").addEventListener("click", syncStripe);
-document.getElementById("sync-cc-btn").addEventListener("click", syncCC);
-document.getElementById("logout-btn").addEventListener("click", handleLogout);
-loadFinances();
-</script>
+<script src="/js/finances.js"></script>
 </body>
 </html>

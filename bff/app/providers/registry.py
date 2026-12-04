@@ -148,7 +148,12 @@ PROVIDER_CATALOG: list[ProviderEntry] = [
         ),
         console_url="https://aistudio.google.com/app/apikey",
         required_env=["GEMINI_API_KEY"],
-        features_provided=["lead_qualification", "project_classification", "quality_scoring", "estimation"],
+        features_provided=[
+            "lead_qualification",
+            "project_classification",
+            "quality_scoring",
+            "estimation",
+        ],
         alternatives=["mistral", "openai", "anthropic"],
         scope="commercial",
     ),
@@ -187,7 +192,10 @@ PROVIDER_CATALOG: list[ProviderEntry] = [
         id="infobip",
         name="Infobip (SMS & Alertes)",
         category="email",
-        description="Passerelle SMS et notifications push/téléphoniques pour les alertes chantiers et artisans.",
+        description=(
+            "Passerelle SMS et notifications push/téléphoniques "
+            "pour les alertes chantiers et artisans."
+        ),
         console_url="https://portal.infobip.com/",
         required_env=["INFOBIP_API_KEY"],
         features_provided=["sms_alerts", "artisan_notifications"],

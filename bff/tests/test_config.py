@@ -19,6 +19,9 @@ _KEYS = {
     "oidc_redirect_uri": "https://admin.example/auth/callback",
     "oidc_expected_acr": "2",
     "cookie_secure": True,
+    "allowed_hosts": "admin.example",
+    "webauthn_rp_id": "admin.example",
+    "webauthn_origin": "https://admin.example",
 }
 
 
@@ -93,6 +96,23 @@ def test_production_requires_expected_acr() -> None:
         _production(oidc_expected_acr="")
 
     assert "OIDC_EXPECTED_ACR" in str(excinfo.value)
+
+
+def test_production_requires_host_and_https_webauthn_origin() -> None:
+    with pytest.raises(ValidationError) as host_error:
+        _production(allowed_hosts="")
+    assert "ALLOWED_HOSTS" in str(host_error.value)
+
+    with pytest.raises(ValidationError) as origin_error:
+        _production(webauthn_origin="http://admin.example")
+    assert "WEBAUTHN_ORIGIN" in str(origin_error.value)
+
+
+def test_production_rejects_webauthn_origin_outside_rp_domain() -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        _production(webauthn_origin="https://attacker.example")
+
+    assert "WEBAUTHN_ORIGIN" in str(excinfo.value)
 
 
 def test_invalid_environment_is_rejected() -> None:
