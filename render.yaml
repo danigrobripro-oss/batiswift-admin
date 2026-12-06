@@ -46,5 +46,9 @@ services:
         sync: false
       - key: ALLOWED_HOSTS
         sync: false
+      - key: WEBAUTHN_RP_ID
+        sync: false
+      - key: WEBAUTHN_ORIGIN
+        sync: false
       - key: LOG_LEVEL
         value: INFO
