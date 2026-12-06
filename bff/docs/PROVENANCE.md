@@ -8,7 +8,7 @@ contexte SSL non vérifié, puis **vérifiées par SHA-256** contre les empreint
 publiées dans les métadonnées PyPI (`digests.sha256`), et installées hors-ligne
 avec `pip --no-index --find-links .wheels`.
 
-`requirements.lock` contient les 40 distributions installées avec leur hash
+`requirements.lock` contient les 43 distributions installées avec leur hash
 SHA-256. Installation reproductible :
 
 ```powershell
@@ -50,11 +50,11 @@ long terme n'est affirmée.
 
 ## Re-vérification L2.1 — TLS vérifiée
 
-La vérification TLS standard est redevenue fonctionnelle. Les 38 roues du
+La vérification TLS standard est redevenue fonctionnelle. Les 43 roues du
 `requirements.lock` ont été **re-téléchargées avec `ssl.create_default_context()`**
 (vérification complète, aucune désactivation), puis comparées :
 
-- `checked=38`, `lock_mismatch=0`, `pypi_mismatch=0` ;
+- `checked=43`, `lock_mismatch=0`, `pypi_mismatch=0` ;
 - empreinte SHA-256 identique au lock **et** au champ `digests.sha256` publié par PyPI ;
 - `pip --require-hashes --dry-run` : exit 0 ;
 - `pip check` : `No broken requirements found` (l'outil de test `pgserver`, hors
