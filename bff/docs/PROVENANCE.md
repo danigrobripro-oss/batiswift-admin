@@ -8,7 +8,7 @@ contexte SSL non vérifié, puis **vérifiées par SHA-256** contre les empreint
 publiées dans les métadonnées PyPI (`digests.sha256`), et installées hors-ligne
 avec `pip --no-index --find-links .wheels`.
 
-`requirements.lock` contient les 38 distributions installées avec leur hash
+`requirements.lock` contient les 40 distributions installées avec leur hash
 SHA-256. Installation reproductible :
 
 ```powershell
