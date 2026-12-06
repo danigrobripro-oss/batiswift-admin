@@ -91,13 +91,6 @@ def test_commercial_adapter_success():
                 "sales_count": 8,
                 "revenue_eur": 400.0,
             },
-            "construction_complete": {
-                "label": "Construction",
-                "price_eur": 100,
-                "total_leads": 10,
-                "sales_count": 4,
-                "revenue_eur": 400.0,
-            },
         },
         "sectors": {"btp": 100, "energie": 15, "industrie": 5},
         "departments": {"75": 40, "69": 25, "13": 20},
@@ -147,7 +140,7 @@ def test_commercial_adapter_success():
             assert res["quality_average"] == 78.5
             assert res["artisans"] == 52
             assert res["active_subscriptions"] == 2
-            assert len(res["price_tiers"]) == 5
+            assert len(res["price_tiers"]) == 4
             assert res["payments"]["failed"] == 3
 
     asyncio.run(run())

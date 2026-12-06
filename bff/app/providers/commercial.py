@@ -146,13 +146,6 @@ async def fetch_commercial_summary(base_url: str, api_key: str) -> dict[str, Any
                 "sales_count": 0,
                 "revenue_eur": 0,
             },
-            "construction_complete": {
-                "label": "Construction complète qualifiée",
-                "price_eur": 100,
-                "total_leads": 0,
-                "sales_count": 0,
-                "revenue_eur": 0,
-            },
         },
         "sectors": {},
         "departments": {},
