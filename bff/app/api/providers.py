@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db.models import FinancialEntry, ProviderSyncLog
@@ -298,7 +298,12 @@ async def list_financial_entries(request: Request) -> dict:
         return {
             "database_configured": False,
             "entries": [],
-            "summary": {"revenue_eur": 0.0, "expenses_eur": 0.0},
+            "summary": {
+                "revenue_eur": 0.0,
+                "expenses_eur": 0.0,
+                "by_currency": {},
+                "complete": False,
+            },
         }
     factory = async_sessionmaker(engine, expire_on_commit=False)
     async with factory() as session:
@@ -309,15 +314,18 @@ async def list_financial_entries(request: Request) -> dict:
                 .limit(100)
             )
         ).scalars().all()
+        totals = (
+            await session.execute(
+                select(
+                    FinancialEntry.currency,
+                    FinancialEntry.category,
+                    func.sum(FinancialEntry.amount),
+                ).group_by(FinancialEntry.currency, FinancialEntry.category)
+            )
+        ).all()
     entries = []
-    revenue_total = Decimal("0")
-    expenses_total = Decimal("0")
     for row in rows:
         amt = Decimal(row.amount)
-        if row.category == "revenue":
-            revenue_total += amt
-        elif row.category in {"expense", "fee", "refund"}:
-            expenses_total += amt
         entries.append({
             "id": row.id,
             "category": row.category,
@@ -330,13 +338,39 @@ async def list_financial_entries(request: Request) -> dict:
             "occurred_at": row.occurred_at.isoformat() if row.occurred_at else None,
             "collected_at": row.collected_at.isoformat() if row.collected_at else None,
         })
+    summary = _financial_entry_summary(totals)
     return {
         "database_configured": True,
         "entries": entries,
-        "summary": {
-            "revenue_eur": float(revenue_total),
-            "expenses_eur": float(expenses_total),
+        "summary": summary,
+    }
+
+
+def _financial_entry_summary(rows: list[tuple[str, str, Decimal]]) -> dict:
+    by_currency: dict[str, dict[str, Decimal]] = {}
+    has_unclassified_category = False
+    for currency, category, amount in rows:
+        code = (currency or "UNKNOWN").strip().upper() or "UNKNOWN"
+        totals = by_currency.setdefault(
+            code, {"revenue": Decimal("0"), "expenses": Decimal("0")}
+        )
+        if category == "revenue":
+            totals["revenue"] += Decimal(amount or 0)
+        elif category in {"expense", "fee", "refund"}:
+            totals["expenses"] += Decimal(amount or 0)
+        else:
+            has_unclassified_category = True
+
+    eur = by_currency.get("EUR", {"revenue": Decimal("0"), "expenses": Decimal("0")})
+    return {
+        "revenue_eur": float(eur["revenue"]),
+        "expenses_eur": float(eur["expenses"]),
+        "by_currency": {
+            code: {key: float(value) for key, value in values.items()}
+            for code, values in sorted(by_currency.items())
         },
+        # The aggregation query covers every entry; the displayed entry table is paged.
+        "complete": not has_unclassified_category,
     }
 
 

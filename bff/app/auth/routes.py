@@ -155,6 +155,7 @@ async def logout(request: Request) -> Response:
     require_csrf(request, context)
 
     await services.sessions.revoke(context.session.id)
+    request.state.session_revoked = True
     await services.audit.record(
         AuditEntry(
             admin_user_id=context.session.admin_user_id,

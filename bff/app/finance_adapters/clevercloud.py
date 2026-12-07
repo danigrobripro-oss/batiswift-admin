@@ -57,4 +57,5 @@ async def _upsert(
         session.add(entry)
     else:
         existing.amount = amount
+        existing.currency = currency
         existing.status = "billed"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from http.cookies import SimpleCookie
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -37,22 +38,31 @@ class FakeSessions:
     def __init__(self) -> None:
         self.context = _context()
         self.revoked = False
+        self.rotate = False
 
     async def resolve(self, raw: str) -> SessionContext | None:
-        return self.context if raw == "good-token" else None
+        if raw != "good-token":
+            return None
+        if self.rotate:
+            return SessionContext(session=self.context.session, new_token="rotated-token")
+        return self.context
 
     async def revoke(self, session_id: uuid.UUID) -> None:
         self.revoked = True
 
 
 class FakeAdmins:
+    def __init__(self, roles: tuple[str, ...] = ("admin",)) -> None:
+        self.roles = list(roles)
+        self.active = True
+
     async def get_by_id(self, user_id: uuid.UUID) -> dict:
         return {
             "id": user_id,
             "email": "admin@example.test",
             "display_name": "Admin",
-            "status": "active",
-            "roles": ["admin"],
+            "status": "active" if self.active else "disabled",
+            "roles": self.roles,
         }
 
 
@@ -61,11 +71,13 @@ class FakeAudit:
         return "hmac"
 
 
-def _app() -> tuple[TestClient, FakeSessions]:
+def _app(roles: tuple[str, ...] = ("admin",)) -> tuple[TestClient, FakeSessions]:
     sessions = FakeSessions()
+    admins = FakeAdmins(roles)
+    sessions.admins = admins
     services = SimpleNamespace(
         sessions=sessions,
-        admins=FakeAdmins(),
+        admins=admins,
         audit=FakeAudit(),
         attempts=None,
         oidc=None,
@@ -96,11 +108,62 @@ def test_me_returns_identity_with_session() -> None:
     }
 
 
+def test_me_renews_rotated_session_cookie() -> None:
+    client, sessions = _app()
+    sessions.rotate = True
+    client.cookies.set("bsadmin_session", "good-token")
+
+    response = client.get("/api/me")
+
+    assert response.status_code == 200
+    assert response.cookies["bsadmin_session"] == "rotated-token"
+    assert response.cookies.get("bsadmin_csrf")
+
+
+def test_read_role_cannot_modify_or_view_finance() -> None:
+    client, _ = _app(("admin_read",))
+    client.cookies.set("bsadmin_session", "good-token")
+
+    assert client.get("/api/me").status_code == 200
+    assert client.get("/api/finance/entries").status_code == 403
+    assert client.post("/api/agent/analyze").status_code == 403
+
+
+def test_finance_role_is_limited_to_finance_reads() -> None:
+    client, _ = _app(("admin_finance",))
+    client.cookies.set("bsadmin_session", "good-token")
+
+    assert client.get("/api/finance/entries").status_code == 200
+    assert client.get("/api/agent/status").status_code == 403
+    assert client.post("/api/finance/sync/stripe").status_code == 403
+
+
+def test_pii_role_has_only_identity_and_security_reads() -> None:
+    client, sessions = _app(("admin_pii",))
+    client.cookies.set("bsadmin_session", "good-token")
+
+    assert client.get("/api/me").status_code == 200
+    assert client.get("/api/agent/status").status_code == 403
+    csrf = issue_csrf("c" * 40, str(sessions.context.session.id))
+    response = client.post("/auth/logout", headers={"X-CSRF-Token": csrf})
+    assert response.status_code == 204
+    assert sessions.revoked is True
+
+
 def test_me_rejects_unknown_cookie() -> None:
     client, _ = _app()
     client.cookies.set("bsadmin_session", "mauvais")
 
     assert client.get("/api/me").status_code == 401
+
+
+def test_disabled_admin_session_is_revoked_before_access() -> None:
+    client, sessions = _app()
+    sessions.admins.active = False
+    client.cookies.set("bsadmin_session", "good-token")
+
+    assert client.get("/api/me").status_code == 401
+    assert sessions.revoked is True
 
 
 def test_logout_requires_csrf() -> None:
@@ -111,6 +174,27 @@ def test_logout_requires_csrf() -> None:
 
     assert response.status_code == 403
     assert sessions.revoked is False
+
+
+def test_logout_does_not_reissue_rotated_session_cookie() -> None:
+    client, sessions = _app()
+    sessions.rotate = True
+    client.cookies.set("bsadmin_session", "good-token")
+    csrf = issue_csrf("c" * 40, str(sessions.context.session.id))
+
+    response = client.post("/auth/logout", headers={"X-CSRF-Token": csrf})
+
+    assert response.status_code == 204
+    assert sessions.revoked is True
+    cookies = response.headers.get_list("set-cookie")
+    assert not any("rotated-token" in cookie for cookie in cookies)
+    parsed = SimpleCookie()
+    for cookie in cookies:
+        parsed.load(cookie)
+    assert parsed["bsadmin_session"].value == ""
+    assert parsed["bsadmin_session"]["max-age"] == "0"
+    assert parsed["bsadmin_csrf"].value == ""
+    assert parsed["bsadmin_csrf"]["max-age"] == "0"
 
 
 def test_csrf_token_is_bound_to_session() -> None:

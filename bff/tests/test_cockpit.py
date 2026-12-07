@@ -18,10 +18,14 @@ from app.main import create_app
 class FakeSessions:
     def __init__(self, session_id: uuid.UUID | None = None) -> None:
         self.session_id = session_id or uuid.uuid4()
+        self.revoked = False
 
     async def resolve(self, raw: str) -> object | None:
         session = SimpleNamespace(admin_user_id=uuid.uuid4(), id=self.session_id)
         return SimpleNamespace(session=session) if raw == "good" else None
+
+    async def revoke(self, session_id: uuid.UUID) -> None:
+        self.revoked = True
 
 
 class FakeAdmins:
@@ -32,6 +36,7 @@ class FakeAdmins:
         return {
             "id": user_id,
             "status": "active" if self.active else "disabled",
+            "roles": ["admin"],
         }
 
 

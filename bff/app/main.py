@@ -32,6 +32,7 @@ from app.config import Settings, get_settings
 from app.container import Services, build_services
 from app.errors import register_exception_handlers
 from app.logging import configure_logging
+from app.security import set_session_cookies
 
 logger = logging.getLogger("batiswift.bff")
 
@@ -44,7 +45,8 @@ _SECURITY_HEADERS = {
 }
 
 _PRODUCTION_CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
     "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
     "form-action 'self'"
 )
@@ -75,6 +77,20 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             raise
 
         response.headers["X-Request-ID"] = request_id
+        session_context = getattr(request.state, "session_context", None)
+        rotated_token = getattr(session_context, "new_token", None)
+        if (
+            response.status_code < 400
+            and session_context is not None
+            and rotated_token
+            and not getattr(request.state, "session_revoked", False)
+        ):
+            set_session_cookies(
+                response,
+                self._settings,
+                rotated_token,
+                str(session_context.session.id),
+            )
         response.headers.setdefault("Cache-Control", "no-store")
         for name, value in _SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)

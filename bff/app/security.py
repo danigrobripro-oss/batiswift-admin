@@ -25,7 +25,12 @@ async def current_session(request: Request) -> SessionContext | None:
         return None
     context = await services.sessions.resolve(raw)
     if context is not None:
+        admin = await services.admins.get_by_id(context.session.admin_user_id)
+        if not admin or admin.get("status") != "active":
+            await services.sessions.revoke(context.session.id)
+            return None
         request.state.session_context = context
+        request.state.session_roles = set((admin or {}).get("roles", []))
     return context
 
 
@@ -33,6 +38,55 @@ def require_session(request: Request) -> SessionContext:
     context = getattr(request.state, "session_context", None)
     if context is None:
         raise UnauthorizedError()
+    roles = getattr(request.state, "session_roles", set())
+    path = request.url.path
+    method = request.method.upper()
+
+    # Le rôle finance est en lecture seule et limité aux données financières.
+    finance_paths = (
+        "/api/finance",
+        "/api/providers/stripe",
+        "/api/providers/clevercloud",
+        "/api/providers/mistral",
+        "/api/admin/stripe",
+        "/api/commercial",
+    )
+    pii_paths = (
+        "/api/me",
+        "/api/audit/checklist",
+        "/webauthn/devices",
+        "/recovery/status",
+    )
+    read_paths = (
+        "/api/me",
+        "/api/agent/status",
+        "/api/agent/events",
+        "/providers",
+        "/active",
+        "/switching-guide",
+        "/categories",
+    )
+    if "admin" not in roles:
+        if method not in {"GET", "HEAD", "OPTIONS"} and path != "/auth/logout":
+            raise ForbiddenError(detail="Seul le rôle administrateur peut modifier ces données.")
+        allowed = path == "/auth/logout"
+        if "admin_finance" in roles:
+            allowed = any(
+                path == prefix or path.startswith(prefix + "/")
+                for prefix in finance_paths
+            )
+        if "admin_pii" in roles:
+            allowed = allowed or any(
+                path == prefix or path.startswith(prefix + "/")
+                for prefix in pii_paths
+            )
+        if "admin_read" in roles:
+            allowed = allowed or any(
+                path == prefix or path.startswith(prefix + "/")
+                for prefix in read_paths
+            )
+        if not allowed:
+            raise ForbiddenError(detail="Votre rôle ne permet pas de consulter cette ressource.")
     return context
 
 

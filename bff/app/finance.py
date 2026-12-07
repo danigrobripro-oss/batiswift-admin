@@ -16,21 +16,26 @@ def _amounts(stripe_summary: dict[str, Any] | None) -> dict[str, Any]:
         }
     payments = stripe_summary.get("payments", [])
     succeeded = [p for p in payments if p.get("status") == "succeeded"]
-    turnover = sum((p.get("amount") or 0) for p in succeeded)
-    refunds = sum((r.get("amount") or 0) for r in stripe_summary.get("refunds", []))
-    fees = sum((f.get("fee") or 0) for f in stripe_summary.get("fees", []))
+    def eur_total(rows: list[dict[str, Any]], field: str) -> Decimal | None:
+        if not rows:
+            return Decimal(0)
+        if any((row.get("currency") or "").lower() != "eur" for row in rows):
+            return None
+        return sum((Decimal(row.get(field) or 0) for row in rows), Decimal(0)) / 100
+
+    turnover_val = eur_total(succeeded, "amount")
+    refunds_val = eur_total(stripe_summary.get("refunds", []), "amount")
+    fees_val = eur_total(stripe_summary.get("fees", []), "fee")
     balance = stripe_summary.get("balance", {})
     avail = balance.get("available", [])
-    balance_available = (
-        sum((b.get("amount") or 0) for b in avail) if isinstance(avail, list) else None
-    )
-    turnover_val = Decimal(turnover) / 100 if turnover is not None else None
-    refunds_val = Decimal(refunds) / 100 if refunds is not None else None
-    fees_val = Decimal(fees) / 100 if fees is not None else None
-    balance_val = Decimal(balance_available) / 100 if balance_available is not None else None
+    balance_val = eur_total(avail, "amount") if isinstance(avail, list) else None
+
+    def metric(value: Decimal | None) -> tuple[Decimal | None, str]:
+        return (value, "billed") if value is not None else (None, "currency_unavailable")
+
     return {
-        "turnover": (turnover_val, "billed"),
-        "refunds": (refunds_val, "billed"),
-        "fees": (fees_val, "billed"),
-        "balance_available": (balance_val, "billed"),
+        "turnover": metric(turnover_val),
+        "refunds": metric(refunds_val),
+        "fees": metric(fees_val),
+        "balance_available": metric(balance_val),
     }

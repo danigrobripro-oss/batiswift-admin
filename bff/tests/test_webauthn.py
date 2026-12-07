@@ -217,6 +217,7 @@ def test_registration_options_payload() -> None:
     assert options["user"]["name"] == "admin@batiswift.fr"
     assert len(options["excludeCredentials"]) == 1
     assert options["timeout"] == 120000
+    assert options["authenticatorSelection"]["userVerification"] == "required"
 
 
 def test_authentication_options_payload() -> None:
@@ -236,6 +237,7 @@ def test_authentication_options_payload() -> None:
     assert options["rpId"] == "admin.batiswift.fr"
     assert len(options["allowCredentials"]) == 1
     assert options["timeout"] == 120000
+    assert options["userVerification"] == "required"
 
 
 def test_sign_count_verification_synchronized_passkeys() -> None:

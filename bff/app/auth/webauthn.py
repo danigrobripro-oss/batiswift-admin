@@ -137,7 +137,7 @@ class WebauthnService:
             attestation=AttestationConveyancePreference.NONE,
             authenticator_selection=AuthenticatorSelectionCriteria(
                 resident_key=ResidentKeyRequirement.PREFERRED,
-                user_verification=UserVerificationRequirement.PREFERRED,
+                user_verification=UserVerificationRequirement.REQUIRED,
             ),
             exclude_credentials=exclude_descriptors if exclude_descriptors else None,
             supported_pub_key_algs=[
@@ -167,7 +167,7 @@ class WebauthnService:
                 expected_challenge=expected_challenge,
                 expected_rp_id=self.rp_id,
                 expected_origin=self.origins,
-                require_user_verification=False,
+                require_user_verification=True,
             )
         except InvalidRegistrationResponse as exc:
             msg = str(exc).lower()
@@ -213,7 +213,7 @@ class WebauthnService:
             rp_id=self.rp_id,
             challenge=challenge,
             allow_credentials=allow_descriptors if allow_descriptors else None,
-            user_verification=UserVerificationRequirement.PREFERRED,
+            user_verification=UserVerificationRequirement.REQUIRED,
             timeout=int(WEBAUTHN_CHALLENGE_TTL.total_seconds() * 1000),
         )
         return json.loads(options_to_json(options))
@@ -246,7 +246,7 @@ class WebauthnService:
                 expected_origin=self.origins,
                 credential_public_key=credential_public_key,
                 credential_current_sign_count=current_sign_count,
-                require_user_verification=False,
+                require_user_verification=True,
             )
             return verified.new_sign_count
         except InvalidAuthenticationResponse as exc:

@@ -185,12 +185,23 @@ async function loadDevices() {
             </div>
           </div>
           <div class="device-actions">
-            <button class="btn-sm" type="button" onclick="openRenameModal('${escapeHtml(device.id)}', '${escapeHtml(device.device_label)}')">Renommer</button>
-            <button class="btn-sm btn-danger" type="button" onclick="confirmRevokeDevice('${escapeHtml(device.id)}', '${escapeHtml(device.device_label)}')">Révoquer</button>
+            <button class="btn-sm" type="button" data-rename-device="${escapeHtml(device.id)}" data-device-label="${escapeHtml(device.device_label)}">Renommer</button>
+            <button class="btn-sm btn-danger" type="button" data-revoke-device="${escapeHtml(device.id)}" data-device-label="${escapeHtml(device.device_label)}">Révoquer</button>
           </div>
         </div>
       `;
     }).join("");
+
+    container.querySelectorAll("[data-rename-device]").forEach((button) => {
+      button.addEventListener("click", () => {
+        openRenameModal(button.dataset.renameDevice, button.dataset.deviceLabel);
+      });
+    });
+    container.querySelectorAll("[data-revoke-device]").forEach((button) => {
+      button.addEventListener("click", () => {
+        confirmRevokeDevice(button.dataset.revokeDevice, button.dataset.deviceLabel);
+      });
+    });
   } catch (err) {
     container.innerHTML = `<div style="padding: 16px; color: #dc2626; font-size: 12px;">Erreur lors du chargement des appareils : ${escapeHtml(err.message)}</div>`;
   }

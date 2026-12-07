@@ -16,6 +16,17 @@ function fmtAmount(cents, currency = "eur") {
   return (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: currency.toUpperCase() });
 }
 
+function fmtCurrencyAmount(amount, currency = "EUR") {
+  const value = Number(amount);
+  const code = String(currency || "EUR").toUpperCase();
+  if (!Number.isFinite(value)) return "?";
+  try {
+    return value.toLocaleString("fr-FR", { style: "currency", currency: code });
+  } catch (_) {
+    return `${value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${code}`;
+  }
+}
+
 function fmtDate(ts) {
   if (!ts) return "—";
   return new Date(typeof ts === "number" ? ts * 1000 : ts).toLocaleDateString("fr-FR");
@@ -167,6 +178,7 @@ async function loadEntries() {
     const data = await api("/api/finance/entries");
     if (!data) return;
     const notice = document.getElementById("entries-notice");
+    const summaryEl = document.getElementById("entries-summary");
     const statusEl = document.getElementById("entries-status");
     const bodyEl = document.getElementById("entries-body");
     if (!data.database_configured) {
@@ -177,6 +189,14 @@ async function loadEntries() {
       return;
     }
     notice.style.display = "none";
+    const summary = data.summary || {};
+    const currencies = summary.by_currency || {};
+    const otherTotals = Object.entries(currencies)
+      .filter(([currency]) => currency !== "EUR")
+      .map(([currency, totals]) => `${currency} : recettes ${fmtCurrencyAmount(totals.revenue, currency)}, dépenses ${fmtCurrencyAmount(totals.expenses, currency)}`);
+    const summaryLabel = summary.complete === false ? "Totaux EUR (incomplets)" : "Totaux EUR";
+    summaryEl.textContent = `${summaryLabel} : recettes ${fmtCurrencyAmount(summary.revenue_eur, "EUR")}, dépenses ${fmtCurrencyAmount(summary.expenses_eur, "EUR")}` +
+      (otherTotals.length ? ` · Autres devises : ${otherTotals.join(" · ")}` : "");
     const rows = data.entries || [];
     statusEl.textContent = `${rows.length} écriture(s)`;
     bodyEl.innerHTML = rows.length === 0
@@ -188,7 +208,7 @@ async function loadEntries() {
           <td>${escapeHtml(e.provider)}</td>
           <td>${escapeHtml(e.period || "—")}</td>
           <td><span class="source-tag">${escapeHtml(e.source || "—")}</span></td>
-          <td class="amount">${fmtAmount(Math.round((e.amount || 0) * 100), (e.currency || "EUR").toLowerCase())}</td>
+          <td class="amount">${escapeHtml(fmtCurrencyAmount(e.amount, e.currency))}</td>
           <td>${badge(e.status)}</td>
         </tr>`).join("");
   } catch (err) {

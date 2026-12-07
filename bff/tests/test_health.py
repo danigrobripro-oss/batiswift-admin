@@ -98,6 +98,15 @@ def test_docs_disabled_in_production(skip_audit_guard: None) -> None:
 def test_production_adds_hsts_and_csp(skip_audit_guard: None) -> None:
     with TestClient(create_app(_production_settings())) as production_client:
         response = production_client.get("/healthz")
+        providers_page = production_client.get("/prestataires.html")
+        providers_script = production_client.get("/js/prestataires.js")
 
     assert "max-age=31536000" in response.headers["Strict-Transport-Security"]
-    assert response.headers["Content-Security-Policy"].startswith("default-src 'self'")
+    csp = response.headers["Content-Security-Policy"]
+    assert csp.startswith("default-src 'self'")
+    assert "script-src 'self';" in csp
+    assert "style-src 'self' 'unsafe-inline';" in csp
+    assert "script-src 'self' 'unsafe-inline'" not in csp
+    assert providers_page.status_code == 200
+    assert b'<script src="/js/prestataires.js" defer></script>' in providers_page.content
+    assert providers_script.status_code == 200

@@ -38,6 +38,7 @@ async def sync_mistral(session: AsyncSession, mistral_summary: dict[str, Any]) -
                 )
             else:
                 existing.amount = cost
+                existing.currency = currency
             count += 1
     await session.commit()
     return {"created_or_updated": count}
