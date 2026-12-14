@@ -253,6 +253,9 @@
       display: none; color: var(--danger);
       font-size: .76rem; margin: 8px 0;
     }
+    .logout-status { margin: 10px 0 0; color: var(--gris-light); font-size: .76rem; }
+    .logout-status[data-error="true"] { color: #ffb4b4; }
+    .logout-status[hidden] { display: none !important; }
     .loading { opacity: .55; }
 
     @media (max-width: 1180px) {
@@ -287,14 +290,13 @@
 <body class="admin-body">
 
   <!-- Overlay de connexion (identique à index.html) -->
-  <div class="admin-overlay open" id="admin-overlay">
+  <div class="admin-overlay" id="admin-overlay">
     <form class="admin-login" id="admin-login-form">
       <div class="admin-login-mark">🔐</div>
       <h2>Accès administrateur</h2>
-      <p>Cette page est réservée à l'administration BâtiSwift. Entrez votre clé <strong>ADMIN_SECRET</strong>.</p>
-      <input id="admin-secret-input" type="password" autocomplete="current-password" placeholder="ADMIN_SECRET" required>
-      <div class="login-error" id="login-error">Clé incorrecte ou serveur indisponible.</div>
-      <button class="btn btn-gold btn-block" type="submit" id="admin-login-submit" style="margin-top:12px;width:100%;padding:14px;border-radius:50px;background:linear-gradient(135deg,#8251DC,var(--or));color:#FFFFFF;font-weight:700;border:none;cursor:pointer;">Accéder aux finances</button>
+      <p>Cette page est réservée aux comptes administrateurs autorisés.</p>
+      <div class="login-error" id="login-error">Connexion avec votre compte administrateur.</div>
+      <button class="btn btn-gold btn-block" type="submit" id="admin-login-submit" style="margin-top:12px;width:100%;padding:14px;border-radius:50px;background:linear-gradient(135deg,#8251DC,var(--or));color:#FFFFFF;font-weight:700;border:none;cursor:pointer;">Connexion administrateur</button>
     </form>
   </div>
 
@@ -320,9 +322,10 @@
       <div class="admin-sidebar-bottom">
         <div class="secure-status">
           <strong>● Session sécurisée</strong>
-          Clé conservée uniquement pendant cette session navigateur.
+          Session administrateur protégée par authentification OIDC.
         </div>
         <button class="btn btn-secondary btn-block" id="logout-btn" type="button" style="color:#fff;border-color:rgba(255,255,255,.18);width:100%;padding:11px;border-radius:50px;background:rgba(255,255,255,.06);cursor:pointer;">Se déconnecter</button>
+        <p class="logout-status" id="logout-status" role="status" aria-live="polite" hidden></p>
       </div>
     </aside>
 
@@ -430,11 +433,13 @@
 
       <div class="admin-footer">
         <span>BâtiSwift · Finances privées</span>
-        <span>API protégée par ADMIN_SECRET · Données Stripe live</span>
+        <span>API BatiAdmin protégée par session administrateur · Données Stripe</span>
       </div>
     </main>
   </div>
 
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/admin-logout.js" defer></script>
   <script src="/js/stripeadmin.js" defer></script>
 </body>
 </html>

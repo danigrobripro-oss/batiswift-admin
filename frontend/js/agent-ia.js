@@ -1,5 +1,5 @@
 const API_BASE = (() => {
-  const configured = localStorage.getItem("BATISWIFT_BFF_URL");
+  const configured = window.BATISWIFT_BFF_URL;
   if (configured) return configured.replace(/\/$/, "");
   return window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
     ? "http://127.0.0.1:8001"
@@ -17,7 +17,15 @@ function fmtTime(iso) {
 }
 
 async function api(path, options = {}) {
-  const r = await fetch(`${API_BASE}${path}`, { credentials: "include", cache: "no-store", ...options });
+  const method = (options.method || "GET").toUpperCase();
+  const headers = { ...(options.headers || {}) };
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const csrf = await fetch(`${API_BASE}/auth/csrf`, { credentials: "include", cache: "no-store" });
+    if (csrf.status === 401) { window.location.assign(`${API_BASE}/auth/login?next=${encodeURIComponent(location.pathname)}`); return null; }
+    if (!csrf.ok) throw new Error(`Erreur CSRF ${csrf.status}`);
+    headers["X-CSRF-Token"] = (await csrf.json()).token;
+  }
+  const r = await fetch(`${API_BASE}${path}`, { credentials: "include", cache: "no-store", ...options, headers });
   if (r.status === 401) { window.location.assign(`${API_BASE}/auth/login?next=${encodeURIComponent("/agent-ia.html")}`); return null; }
   if (!r.ok) throw new Error(`Erreur API ${r.status}`);
   return r.status === 204 ? null : r.json();

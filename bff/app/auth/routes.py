@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from app.audit import AuditEntry
 from app.auth.oidc import MfaRequiredError, OidcError
+from app.auth.tokens import issue_csrf
 from app.errors import ForbiddenError, ServiceUnavailableError, UnauthorizedError
 from app.security import (
     clear_session_cookies,
@@ -139,9 +140,29 @@ async def callback(request: Request) -> Response:
         )
     )
 
-    response = RedirectResponse(consumed.return_to, status_code=302)
+    destination = consumed.return_to
+    if settings.frontend_url:
+        destination = f"{settings.frontend_url.rstrip('/')}{consumed.return_to}"
+    response = RedirectResponse(destination, status_code=302)
     set_session_cookies(response, settings, raw_token, str(record.id))
-    response.delete_cookie(settings.oidc_cookie_name, path="/")
+    response.delete_cookie(
+        settings.oidc_cookie_name, path="/", secure=settings.cookie_secure
+    )
+    return response
+
+
+@router.get("/auth/csrf")
+async def csrf_token(request: Request) -> Response:
+    """Émet un jeton CSRF lié à la session pour le frontend cross-origin."""
+    await current_session(request)
+    context = require_session(request)
+    settings = request.app.state.settings
+    if settings.csrf_key is None:
+        raise ServiceUnavailableError(detail="Protection CSRF non configurée.")
+    response = JSONResponse(
+        {"token": issue_csrf(settings.csrf_key.get_secret_value(), str(context.session.id))}
+    )
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 

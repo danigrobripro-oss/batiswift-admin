@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 import jwt
@@ -42,9 +43,44 @@ class OidcClient:
         if self._metadata is None:
             assert self._settings.oidc_issuer
             url = self._settings.oidc_issuer.rstrip("/") + "/.well-known/openid-configuration"
-            response = await self._http.get(url)
-            response.raise_for_status()
-            self._metadata = response.json()
+            try:
+                response = await self._http.get(url)
+                response.raise_for_status()
+                metadata = response.json()
+            except (httpx.HTTPError, ValueError) as exc:
+                raise OidcError(detail="Découverte du fournisseur OIDC impossible.") from exc
+
+            if not isinstance(metadata, dict) or metadata.get("issuer") != self._settings.oidc_issuer:
+                raise OidcError(detail="L'émetteur de la découverte OIDC ne correspond pas.")
+
+            for name in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
+                endpoint = metadata.get(name)
+                try:
+                    parsed = urlsplit(endpoint) if isinstance(endpoint, str) else urlsplit("")
+                    hostname = parsed.hostname
+                    _ = parsed.port
+                    loopback_http = (
+                        not self._settings.is_production
+                        and parsed.scheme == "http"
+                        and hostname is not None
+                        and (
+                            hostname.lower() == "localhost"
+                            or ipaddress.ip_address(hostname).is_loopback
+                        )
+                    )
+                    valid_endpoint = (
+                        (parsed.scheme == "https" or loopback_http)
+                        and bool(hostname)
+                        and not parsed.username
+                        and not parsed.password
+                        and not parsed.fragment
+                    )
+                except ValueError:
+                    valid_endpoint = False
+                if not valid_endpoint:
+                    raise OidcError(detail=f"Point de terminaison OIDC invalide : {name}.")
+
+            self._metadata = metadata
         return self._metadata
 
     async def jwks(self) -> dict:
@@ -119,6 +155,17 @@ class OidcClient:
             )
         except jwt.PyJWTError as exc:
             raise OidcError() from exc
+
+        subject = claims.get("sub")
+        if not isinstance(subject, str) or not subject:
+            raise OidcError(detail="Sujet OIDC invalide.")
+        authorized_party = claims.get("azp")
+        if authorized_party is not None and authorized_party != self._settings.oidc_client_id:
+            raise OidcError(detail="Destinataire autorisé OIDC invalide.")
+        audience = claims.get("aud")
+        if isinstance(audience, list) and len(audience) > 1:
+            if authorized_party != self._settings.oidc_client_id:
+                raise OidcError(detail="Destinataire autorisé OIDC absent ou invalide.")
 
         nonce = claims.get("nonce")
         if not isinstance(nonce, str) or not constant_time_equals(sha256_hex(nonce), nonce_hash):

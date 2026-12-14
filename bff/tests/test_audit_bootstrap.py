@@ -82,12 +82,15 @@ def test_bootstrap_refuses_production_without_double_confirmation(
         "OIDC_ISSUER": "https://idp.test/realms/x",
         "OIDC_CLIENT_ID": "bff",
         "OIDC_CLIENT_SECRET": "secret",
-        "OIDC_REDIRECT_URI": "https://admin.test/auth/callback",
+        "OIDC_REDIRECT_URI": "https://bff.test/auth/callback",
         "OIDC_EXPECTED_ACR": "2",
+        "FRONTEND_URL": "https://frontend.test",
+        "BFF_URL": "https://bff.test",
         "COOKIE_SECURE": "true",
-        "ALLOWED_HOSTS": "admin.test",
-        "WEBAUTHN_RP_ID": "admin.test",
-        "WEBAUTHN_ORIGIN": "https://admin.test",
+        "ALLOWED_HOSTS": "bff.test",
+        "ALLOWED_ORIGINS": "https://frontend.test",
+        "WEBAUTHN_RP_ID": "frontend.test",
+        "WEBAUTHN_ORIGIN": "https://frontend.test",
     }.items():
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("BOOTSTRAP_ALLOW_PROD", raising=False)

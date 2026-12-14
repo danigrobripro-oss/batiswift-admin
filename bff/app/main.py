@@ -7,16 +7,13 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse
 from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
-from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp
 
 from app.agent import router as agent_router
@@ -118,11 +115,15 @@ async def _verify_audit_guard(services: Services) -> None:
         enabled = await connection.scalar(
             text(
                 "SELECT count(*) FROM pg_trigger "
-                "WHERE tgname = 'trg_admin_audit_immutable' AND tgenabled = 'O'"
+                "WHERE tgrelid = to_regclass('admin_audit_log') "
+                "AND tgname IN ('trg_admin_audit_immutable', 'trg_admin_audit_no_truncate') "
+                "AND tgenabled IN ('O', 'A')"
             )
         )
-    if not enabled:
-        raise RuntimeError("Protection d'audit absente : démarrage refusé.")
+    if enabled != 2:
+        raise RuntimeError(
+            "Protections d'audit absentes ou désactivées : démarrage refusé."
+        )
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
@@ -181,22 +182,6 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     application.include_router(audit_router)
     application.include_router(providers_router)
     application.include_router(catalog_router)
-    frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
-    if frontend_dir.is_dir():
-
-        @application.get("/")
-        async def serve_index() -> FileResponse:
-            return FileResponse(frontend_dir / "index.html")
-
-        @application.get("/{page:path}.html")
-        async def serve_page(page: str) -> FileResponse:
-            target = frontend_dir / f"{page}.html"
-            if target.is_file():
-                return FileResponse(target)
-            return FileResponse(frontend_dir / "index.html")
-
-        application.mount("/css", StaticFiles(directory=str(frontend_dir / "css")), name="css")
-        application.mount("/js", StaticFiles(directory=str(frontend_dir / "js")), name="js")
     return application
 
 

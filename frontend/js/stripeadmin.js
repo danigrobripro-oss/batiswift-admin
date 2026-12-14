@@ -1,13 +1,10 @@
-const API_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? 'http://localhost:8000'
-      : 'https://agent-btp.onrender.com';
-    const SECRET_KEY = 'batiswift_admin_secret';
+const API_URL = window.BATISWIFT_BFF_URL ||
+      ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+        ? 'http://127.0.0.1:8001' : window.location.origin);
 
     const $ = (id) => document.getElementById(id);
-    let adminSecret = sessionStorage.getItem(SECRET_KEY) || '';
-
     function adminHeaders() {
-      return { 'X-Admin-Secret': adminSecret, 'Accept': 'application/json' };
+      return { 'Accept': 'application/json' };
     }
 
     async function adminFetch(path, timeoutMs = 60000) {
@@ -16,7 +13,7 @@ const API_URL = (window.location.hostname === 'localhost' || window.location.hos
       let response;
       try {
         response = await fetch(`${API_URL}${path}`, {
-          headers: adminHeaders(), cache: 'no-store', signal: controller.signal
+          headers: adminHeaders(), credentials: 'include', cache: 'no-store', signal: controller.signal
         });
       } catch (err) {
         if (err.name === 'AbortError') {
@@ -25,6 +22,10 @@ const API_URL = (window.location.hostname === 'localhost' || window.location.hos
         throw new Error('Serveur inaccessible.');
       } finally {
         clearTimeout(timer);
+      }
+      if (response.status === 401) {
+        window.location.assign(`${API_URL}/auth/login?next=${encodeURIComponent('/stripeadmin.html')}`);
+        throw new Error('Redirection vers la connexion administrateur.');
       }
       let data = null;
       try { data = await response.json(); } catch (_) {}
@@ -174,76 +175,32 @@ const API_URL = (window.location.hostname === 'localhost' || window.location.hos
         });
       } catch (err) {
         console.error(err);
-        if (/403|refus|incorrect/i.test(err.message)) {
-          sessionStorage.removeItem(SECRET_KEY);
-          adminSecret = '';
-          showLogin(err.message);
-        } else {
-          $('payments-table').innerHTML = `<div class="error-state">Impossible de charger les paiements : ${escapeHtml(err.message)}</div>`;
-          $('subscriptions-table').innerHTML = `<div class="error-state">Impossible de charger les abonnements : ${escapeHtml(err.message)}</div>`;
-          $('chart-bars').innerHTML = `<div class="error-state">${escapeHtml(err.message)}</div>`;
-        }
+        $('payments-table').innerHTML = `<div class="error-state">Impossible de charger les paiements : ${escapeHtml(err.message)}</div>`;
+        $('subscriptions-table').innerHTML = `<div class="error-state">Impossible de charger les abonnements : ${escapeHtml(err.message)}</div>`;
+        $('chart-bars').innerHTML = `<div class="error-state">${escapeHtml(err.message)}</div>`;
       } finally {
         $('refresh-btn').disabled = false;
         $('refresh-btn').classList.remove('loading');
       }
     }
 
-    function showLogin(message) {
-      $('admin-overlay').classList.add('open');
-      $('login-error').style.display = message ? 'block' : 'none';
-      $('login-error').textContent = message || 'Clé incorrecte ou serveur indisponible.';
-      $('admin-secret-input').focus();
-    }
-
-    async function validateSecret(secret) {
-      adminSecret = secret;
-      try {
-        await adminFetch('/api/admin/stripe/overview');
-        sessionStorage.setItem(SECRET_KEY, secret);
-        $('admin-overlay').classList.remove('open');
-        $('login-error').style.display = 'none';
-        await loadFinance();
-        return null;
-      } catch (e) {
-        adminSecret = '';
-        return e.message || 'Erreur inconnue.';
-      }
-    }
-
     $('admin-login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const secret = $('admin-secret-input').value.trim();
-      if (!secret) return;
-
-      const btn = $('admin-login-submit');
-      btn.disabled = true;
-      btn.textContent = 'Connexion…';
-      $('login-error').style.display = 'block';
-      $('login-error').style.color = 'var(--gris)';
-      $('login-error').textContent = 'Connexion au serveur…';
-
-      const err = await validateSecret(secret);
-      btn.disabled = false;
-      btn.textContent = 'Accéder aux finances';
-
-      if (err) {
-        $('login-error').style.color = 'var(--danger)';
-        $('login-error').textContent = err;
-      }
+      window.location.assign(`${API_URL}/auth/login?next=${encodeURIComponent('/stripeadmin.html')}`);
     });
 
     $('refresh-btn').addEventListener('click', loadFinance);
-    $('logout-btn').addEventListener('click', () => {
-      sessionStorage.removeItem(SECRET_KEY);
-      adminSecret = '';
-      $('admin-secret-input').value = '';
-      showLogin();
+    $('logout-btn').addEventListener('click', async () => {
+      const status = $('logout-status');
+      window.showAdminLogoutMessage(status, 'Déconnexion en cours…', false);
+      await window.requestAdminLogout({
+        apiUrl: API_URL,
+        setMessage: (message, failed) => {
+          window.showAdminLogoutMessage(status, message, failed);
+        },
+        navigate: (url) => window.location.assign(url),
+      });
     });
 
-    if (adminSecret) {
-      $('admin-overlay').classList.remove('open');
-      loadFinance();
-    } else {
-      showLogin();
-    }
+    $('login-error').textContent = 'Connexion avec votre compte administrateur.';
+    loadFinance();

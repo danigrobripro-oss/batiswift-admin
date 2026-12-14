@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -314,18 +315,17 @@ def test_manual_finance_entries_guards_and_creation() -> None:
     assert len(saved) == 1
 
 
-def test_updated_admin_pages_use_external_assets_compatible_with_csp() -> None:
+def test_frontend_is_independent_from_the_bff_service() -> None:
     client = _app()
+    frontend_root = Path(__file__).resolve().parents[2] / "frontend"
     for page, css_href, js_src in (
-        ("/finances.html", "/css/finances.css", "/js/finances.js"),
-        ("/agent-ia.html", "/css/agent-ia.css", "/js/agent-ia.js"),
+        ("finances.html", "/css/finances.css", "/js/finances.js"),
+        ("agent-ia.html", "/css/agent-ia.css", "/js/agent-ia.js"),
     ):
-        resp = client.get(page)
-        assert resp.status_code == 200
-        html = resp.text
+        html = (frontend_root / page).read_text(encoding="utf-8")
         assert "<script>" not in html
         assert "<style>" not in html
         assert css_href in html
+        assert "/js/runtime-config.js" in html
         assert js_src in html
-        assert client.get(css_href).status_code == 200
-        assert client.get(js_src).status_code == 200
+        assert client.get(f"/{page}").status_code == 404

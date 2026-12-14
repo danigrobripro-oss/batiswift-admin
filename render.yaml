@@ -1,5 +1,32 @@
 services:
   - type: web
+    name: batiswift-admin-frontend
+    runtime: static
+    buildCommand: python scripts/configure_render_frontend.py
+    staticPublishPath: frontend
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - path: /js/runtime-config.js
+        name: Cache-Control
+        value: no-store
+      - path: /*.html
+        name: Cache-Control
+        value: no-cache
+    envVars:
+      - key: BATISWIFT_BFF_URL
+        sync: false
+  - type: web
     name: batiswift-admin-bff
     runtime: python
     rootDir: bff
@@ -26,6 +53,10 @@ services:
         sync: false
       - key: OIDC_REDIRECT_URI
         sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: BFF_URL
+        sync: false
       - key: OIDC_EXPECTED_ACR
         value: "2"
       - key: COOKIE_SECURE
@@ -46,8 +77,12 @@ services:
         sync: false
       - key: ALLOWED_HOSTS
         sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
       - key: WEBAUTHN_RP_ID
         sync: false
+      - key: WEBAUTHN_RP_NAME
+        value: BâtiSwift Admin
       - key: WEBAUTHN_ORIGIN
         sync: false
       - key: LOG_LEVEL

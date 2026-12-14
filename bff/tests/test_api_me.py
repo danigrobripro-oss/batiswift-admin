@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from http.cookies import SimpleCookie
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.auth.session import SessionContext, SessionRecord
@@ -174,6 +175,25 @@ def test_logout_requires_csrf() -> None:
 
     assert response.status_code == 403
     assert sessions.revoked is False
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/agent/analyze",
+        "/api/finance/sync/stripe",
+        "/api/finance/sync/clevercloud",
+        "/api/finance/sync/mistral",
+    ],
+)
+def test_authenticated_mutating_routes_require_csrf(path: str) -> None:
+    client, sessions = _app()
+    client.cookies.set("bsadmin_session", "good-token")
+
+    assert client.post(path).status_code == 403
+
+    token = issue_csrf("c" * 40, str(sessions.context.session.id))
+    assert client.post(path, headers={"X-CSRF-Token": token}).status_code == 200
 
 
 def test_logout_does_not_reissue_rotated_session_cookie() -> None:

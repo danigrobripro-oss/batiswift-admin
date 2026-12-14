@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     oidc_redirect_uri: str | None = None
     oidc_scopes: str = "openid profile email"
     oidc_expected_acr: str | None = None
+    frontend_url: str | None = None
+    bff_url: str | None = None
 
     cookie_secure: bool = False
     session_ttl_hours: int = 12
@@ -122,12 +124,105 @@ class Settings(BaseSettings):
         if not self.oidc_client_secret:
             problems.append("OIDC_CLIENT_SECRET est obligatoire en production")
 
+        try:
+            issuer = urlsplit(self.oidc_issuer or "")
+            _ = issuer.port
+            valid_issuer = (
+                issuer.scheme == "https"
+                and bool(issuer.hostname)
+                and not issuer.username
+                and not issuer.password
+                and not issuer.query
+                and not issuer.fragment
+            )
+        except ValueError:
+            valid_issuer = False
+        if not valid_issuer:
+            problems.append("OIDC_ISSUER doit être une URL HTTPS valide sans identifiants")
+
         if not self.cookie_secure:
             problems.append("COOKIE_SECURE doit être activé en production")
         if self.debug:
             problems.append("DEBUG doit être désactivé en production")
         if not self.allowed_hosts_list:
             problems.append("ALLOWED_HOSTS doit être configuré en production")
+
+        try:
+            frontend = urlsplit(self.frontend_url or "")
+            frontend_host = frontend.hostname
+            _ = frontend.port
+        except ValueError:
+            frontend = urlsplit("")
+            frontend_host = None
+        frontend_origin = (
+            f"{frontend.scheme}://{frontend.netloc}"
+            if frontend.scheme and frontend.netloc
+            else ""
+        )
+        if (
+            frontend.scheme != "https"
+            or not frontend_host
+            or frontend.path not in ("", "/")
+            or frontend.query
+            or frontend.fragment
+            or frontend.username
+            or frontend.password
+        ):
+            problems.append("FRONTEND_URL doit être une origine HTTPS sans chemin")
+        elif frontend_origin not in self.allowed_origins_list:
+            problems.append("ALLOWED_ORIGINS doit contenir exactement l'origine FRONTEND_URL")
+
+        try:
+            bff = urlsplit(self.bff_url or "")
+            bff_host = bff.hostname
+            _ = bff.port
+        except ValueError:
+            bff = urlsplit("")
+            bff_host = None
+        bff_origin = f"{bff.scheme}://{bff.netloc}" if bff.scheme and bff.netloc else ""
+        if (
+            bff.scheme != "https"
+            or not bff_host
+            or bff.path not in ("", "/")
+            or bff.query
+            or bff.fragment
+            or bff.username
+            or bff.password
+        ):
+            problems.append("BFF_URL doit être une origine HTTPS sans chemin")
+        elif self.oidc_redirect_uri != f"{bff_origin}/auth/callback":
+            problems.append("OIDC_REDIRECT_URI doit viser BFF_URL/auth/callback")
+        elif bff_host not in self.allowed_hosts_list:
+            problems.append("ALLOWED_HOSTS doit contenir l'hôte de BFF_URL")
+
+        for origin in self.allowed_origins_list:
+            try:
+                parsed_origin = urlsplit(origin)
+                _ = parsed_origin.port
+                valid_origin = (
+                    parsed_origin.scheme == "https"
+                    and bool(parsed_origin.hostname)
+                    and parsed_origin.path in ("", "/")
+                    and not parsed_origin.query
+                    and not parsed_origin.fragment
+                    and not parsed_origin.username
+                    and not parsed_origin.password
+                )
+            except ValueError:
+                valid_origin = False
+            if not valid_origin:
+                problems.append("ALLOWED_ORIGINS ne doit contenir que des origines HTTPS exactes")
+                break
+
+        production_keys = [
+            getattr(self, name).get_secret_value()
+            for name in ("session_secret", "csrf_key", "token_enc_key", "audit_hmac_key")
+            if getattr(self, name) is not None
+        ]
+        if len(production_keys) == 4 and len(set(production_keys)) != 4:
+            problems.append(
+                "SESSION_SECRET, CSRF_KEY, TOKEN_ENC_KEY et AUDIT_HMAC_KEY doivent être distinctes"
+            )
 
         rp_id = self.webauthn_rp_id.strip().lower().rstrip(".")
         if not rp_id or rp_id == "localhost" or "." not in rp_id:
@@ -150,6 +245,10 @@ class Settings(BaseSettings):
                     "WEBAUTHN_ORIGIN doit être HTTPS et appartenir au domaine WEBAUTHN_RP_ID"
                 )
                 break
+        if frontend_host and rp_id != frontend_host.lower().rstrip("."):
+            problems.append("WEBAUTHN_RP_ID doit correspondre à l'hôte FRONTEND_URL")
+        if frontend_origin and frontend_origin not in self.webauthn_origins_list:
+            problems.append("WEBAUTHN_ORIGIN doit contenir FRONTEND_URL")
 
         if problems:
             raise ValueError("Configuration de production invalide : " + " ; ".join(problems))

@@ -3,7 +3,7 @@
  */
 
 const API_BASE = (() => {
-  const configured = localStorage.getItem("BATISWIFT_BFF_URL");
+  const configured = window.BATISWIFT_BFF_URL;
   if (configured) return configured.replace(/\/$/, "");
   return window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
     ? "http://127.0.0.1:8001"
@@ -57,9 +57,12 @@ function base64URLToBuffer(base64URL) {
 
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
-  const csrf = getCsrfToken();
-  if (csrf && !headers["X-CSRF-Token"]) {
-    headers["X-CSRF-Token"] = csrf;
+  const method = (options.method || "GET").toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS"].includes(method) && !headers["X-CSRF-Token"]) {
+    const csrfResponse = await fetch(`${API_BASE}/auth/csrf`, { credentials: "include", cache: "no-store" });
+    if (csrfResponse.status === 401) { window.location.assign(`${API_BASE}/auth/login?next=${encodeURIComponent("/securite.html")}`); return null; }
+    if (!csrfResponse.ok) throw new Error(`Erreur CSRF ${csrfResponse.status}`);
+    headers["X-CSRF-Token"] = (await csrfResponse.json()).token;
   }
   if (currentReauthToken && !headers["X-Reauth-Token"]) {
     headers["X-Reauth-Token"] = currentReauthToken;

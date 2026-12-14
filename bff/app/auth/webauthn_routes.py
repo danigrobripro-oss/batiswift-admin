@@ -39,6 +39,7 @@ from app.security import (
 logger = logging.getLogger("batiswift.auth.webauthn_routes")
 
 router = APIRouter(prefix="/auth", tags=["webauthn"])
+_INVALID_RECOVERY_LOGIN_DETAIL = "Identifiants ou code de secours invalides."
 
 
 def _require_services(request: Request):
@@ -691,7 +692,16 @@ async def login_recovery(request: Request, payload: LoginRecoveryPayload) -> Res
 
     admin = await services.admins.get_by_email(clean_email)
     if not admin or admin["status"] != "active":
-        raise UnauthorizedError(detail="Identifiants ou code de secours invalide.")
+        await services.audit.record(
+            AuditEntry(
+                admin_user_id=None,
+                action="auth.recovery_code.login",
+                result="denied_unknown_account",
+                request_id=getattr(request.state, "request_id", None),
+                ip=client_ip(request),
+            )
+        )
+        raise UnauthorizedError(detail=_INVALID_RECOVERY_LOGIN_DETAIL)
 
     # Protection contre la force brute : verrouillage 15 minutes après 5 échecs consécutifs
     is_locked = await services.recovery_attempts.is_locked(admin["id"])
@@ -705,9 +715,7 @@ async def login_recovery(request: Request, payload: LoginRecoveryPayload) -> Res
                 ip=client_ip(request),
             )
         )
-        raise ForbiddenError(
-            detail="Trop de tentatives infructueuses de code de secours. Réessayez dans 15 minutes."
-        )
+        raise UnauthorizedError(detail=_INVALID_RECOVERY_LOGIN_DETAIL)
 
     assert settings.session_secret is not None
     code_hash = hash_recovery_code(settings.session_secret.get_secret_value(), payload.code)
@@ -725,7 +733,7 @@ async def login_recovery(request: Request, payload: LoginRecoveryPayload) -> Res
                 ip=client_ip(request),
             )
         )
-        raise UnauthorizedError(detail="Code de récupération invalide ou déjà utilisé.")
+        raise UnauthorizedError(detail=_INVALID_RECOVERY_LOGIN_DETAIL)
 
     # Succès de la consommation d'un code de secours
     await services.recovery_attempts.record(admin["id"], client_ip(request), success=True)

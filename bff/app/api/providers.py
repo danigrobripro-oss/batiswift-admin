@@ -182,7 +182,8 @@ async def commercial_summary(request: Request) -> dict:
 @router.post("/api/finance/sync/stripe")
 async def finance_sync_stripe(request: Request) -> dict:
     await current_session(request)
-    require_session(request)
+    context = require_session(request)
+    require_csrf(request, context)
     settings = request.app.state.settings
     services = request.app.state.services
     token = (
@@ -211,7 +212,8 @@ async def finance_sync_stripe(request: Request) -> dict:
 @router.post("/api/finance/sync/clevercloud")
 async def finance_sync_clevercloud(request: Request) -> dict:
     await current_session(request)
-    require_session(request)
+    context = require_session(request)
+    require_csrf(request, context)
     settings = request.app.state.settings
     services = request.app.state.services
     token = (
@@ -240,7 +242,8 @@ async def finance_sync_clevercloud(request: Request) -> dict:
 @router.post("/api/finance/sync/mistral")
 async def finance_sync_mistral(request: Request) -> dict:
     await current_session(request)
-    require_session(request)
+    context = require_session(request)
+    require_csrf(request, context)
     settings = request.app.state.settings
     services = request.app.state.services
     token = (

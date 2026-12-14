@@ -58,6 +58,7 @@ def require_session(request: Request) -> SessionContext:
         "/recovery/status",
     )
     read_paths = (
+        "/auth/csrf",
         "/api/me",
         "/api/agent/status",
         "/api/agent/events",
@@ -69,9 +70,9 @@ def require_session(request: Request) -> SessionContext:
     if "admin" not in roles:
         if method not in {"GET", "HEAD", "OPTIONS"} and path != "/auth/logout":
             raise ForbiddenError(detail="Seul le rôle administrateur peut modifier ces données.")
-        allowed = path == "/auth/logout"
+        allowed = path in {"/auth/logout", "/auth/csrf"}
         if "admin_finance" in roles:
-            allowed = any(
+            allowed = allowed or any(
                 path == prefix or path.startswith(prefix + "/")
                 for prefix in finance_paths
             )
@@ -111,7 +112,7 @@ def set_session_cookies(
         max_age=max_age,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="lax",
+        samesite="none" if settings.is_production else "lax",
         path="/",
     )
     assert settings.csrf_key is not None
@@ -121,11 +122,11 @@ def set_session_cookies(
         max_age=max_age,
         httponly=False,
         secure=settings.cookie_secure,
-        samesite="lax",
+        samesite="none" if settings.is_production else "lax",
         path="/",
     )
 
 
 def clear_session_cookies(response: Response, settings: Settings) -> None:
     for name in (settings.session_cookie_name, settings.csrf_cookie_name):
-        response.delete_cookie(name, path="/")
+        response.delete_cookie(name, path="/", secure=settings.cookie_secure)

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import os
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlsplit
 
 import pytest
 from sqlalchemy import text
@@ -28,6 +30,24 @@ pytestmark = pytest.mark.skipif(
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
 
+def _assert_test_database_identity(result: object) -> None:
+    parsed = urlsplit(TEST_DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://"))
+    address = ipaddress.ip_address(result.address)
+    if (
+        parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+        or parsed.port != 5432
+        or parsed.path.lstrip("/") != "batiswift_admin_test"
+        or parsed.username != "postgres"
+        or result.database != "batiswift_admin_test"
+        or result.username != "postgres"
+        or not address.is_loopback
+    ):
+        raise RuntimeError(
+            "Tests SQL refusés : TEST_DATABASE_URL doit viser exclusivement "
+            "postgres@localhost:5432/batiswift_admin_test."
+        )
+
+
 class Clock:
     def __init__(self) -> None:
         self.now = NOW
@@ -38,7 +58,28 @@ class Clock:
 
 @pytest.fixture()
 async def engine():
+    parsed = urlsplit(TEST_DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://"))
+    if (
+        parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+        or parsed.port != 5432
+        or parsed.path.lstrip("/") != "batiswift_admin_test"
+        or parsed.username != "postgres"
+    ):
+        raise RuntimeError(
+            "Tests SQL refusés : TEST_DATABASE_URL doit viser exclusivement "
+            "postgres@localhost:5432/batiswift_admin_test."
+        )
     engine = create_async_engine(TEST_DATABASE_URL, pool_pre_ping=True)
+    async with engine.connect() as connection:
+        identity = (
+            await connection.execute(
+                text(
+                    "SELECT current_database() AS database, "
+                    "host(inet_server_addr()) AS address, current_user AS username"
+                )
+            )
+        ).one()
+        _assert_test_database_identity(identity)
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     yield engine
