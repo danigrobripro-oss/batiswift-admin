@@ -83,8 +83,13 @@ $env:TEST_DATABASE_URL = "postgresql+asyncpg://postgres@127.0.0.1:5433/batiswift
 .\.venv\Scripts\python.exe -m ruff check app tests
 ```
 
+Les tests PostgreSQL utilisent un schema temporaire unique (`batiswift_admin_test_<uuid>`)
+dans la base indiquée par `TEST_DATABASE_URL`. Ils créent et suppriment uniquement ce
+schéma, sans réinitialiser `public`. Le rôle PostgreSQL doit pouvoir créer un schéma
+et en être propriétaire pour permettre son nettoyage sûr.
+
 Sans `TEST_DATABASE_URL`, les tests PostgreSQL sont **ignorés explicitement**
-(jamais verts par défaut).
+(jamais verts par défaut) ; ils doivent être comptés comme non exécutés.
 
 ## Sécurité
 

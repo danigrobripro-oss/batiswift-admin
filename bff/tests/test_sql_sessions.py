@@ -1,4 +1,4 @@
-"""Tests d'intÃ©gration du dÃ©pÃ´t SQL rÃ©el des sessions (PostgreSQL jetable)."""
+"""SQL session repository tests in a per-test PostgreSQL schema."""
 
 from __future__ import annotations
 
@@ -11,8 +11,15 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from _postgres_isolation import (
+    TemporarySchema,
+    assert_schema,
+    create_schema_engine,
+    create_temporary_schema,
+    drop_temporary_schema,
+)
 from app.auth.session import SessionRecord, SessionService
 from app.auth.tokens import sha256_hex
 from app.config import Settings
@@ -22,7 +29,7 @@ from app.repositories import SqlSessionStore
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(
-    not TEST_DATABASE_URL, reason="TEST_DATABASE_URL absent : test PostgreSQL ignorÃ©"
+    not TEST_DATABASE_URL, reason="TEST_DATABASE_URL absent : test PostgreSQL ignoré"
 )
 
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
@@ -37,21 +44,37 @@ class Clock:
 
 
 @pytest.fixture()
-async def engine():
-    engine = create_async_engine(TEST_DATABASE_URL, pool_pre_ping=True)
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-    yield engine
-    await engine.dispose()
+async def isolated_schema() -> TemporarySchema:
+    schema = await create_temporary_schema(TEST_DATABASE_URL)
+    try:
+        yield schema
+    finally:
+        await drop_temporary_schema(TEST_DATABASE_URL, schema)
 
 
 @pytest.fixture()
-async def context(engine):
+async def engine(isolated_schema: TemporarySchema):
+    engine = create_schema_engine(TEST_DATABASE_URL, isolated_schema)
+    try:
+        async with engine.begin() as connection:
+            await assert_schema(connection, isolated_schema)
+            await connection.run_sync(Base.metadata.create_all)
+        yield engine
+    finally:
+        try:
+            async with engine.begin() as connection:
+                await assert_schema(connection, isolated_schema)
+                await connection.run_sync(Base.metadata.drop_all)
+        finally:
+            await engine.dispose()
+
+
+@pytest.fixture()
+async def context(engine, isolated_schema: TemporarySchema):
     factory = async_sessionmaker(engine, expire_on_commit=False)
     async with factory() as session:
-        await session.execute(text("DELETE FROM admin_session"))
-        await session.execute(text("DELETE FROM oidc_login_attempt"))
-        await session.execute(text("DELETE FROM admin_user_role"))
+        actual_schema = (await session.execute(text("SELECT current_schema()"))).scalar_one()
+        assert actual_schema == isolated_schema.name
         user = AdminUser(
             id=uuid.uuid4(),
             keycloak_sub=f"sub-{uuid.uuid4()}",
@@ -168,7 +191,7 @@ async def test_duplicate_token_hash_is_rejected_then_recovers(context) -> None:
 async def test_rotate_on_revoked_session_returns_false(context) -> None:
     _, store, service, _, user_id = context
     raw, record = await service.create(user_id)
-    await service.revoke(record.id)
+    await store.revoke(record.id)
 
     rotated = await store.rotate(
         record.id,
