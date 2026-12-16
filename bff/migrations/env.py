@@ -54,6 +54,12 @@ async def _run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
+    # Integration tests can provide a connection whose search_path is restricted
+    # to a temporary schema. Normal CLI invocations keep the existing async path.
+    connection = config.attributes.get("connection")
+    if connection is not None:
+        _do_run_migrations(connection)
+        return
     asyncio.run(_run_async_migrations())
 
 

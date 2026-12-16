@@ -1,65 +1,185 @@
-"""Tests d'intégration des migrations sur PostgreSQL réel.
-
-Nécessite TEST_DATABASE_URL ; ignoré explicitement sinon.
-"""
+"""PostgreSQL migration checks confined to a unique temporary schema."""
 
 from __future__ import annotations
 
 import asyncio
 import os
-import subprocess
-import sys
+from pathlib import Path
 
-import asyncpg
 import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+from _postgres_isolation import (
+    TemporarySchema,
+    assert_schema,
+    create_schema_engine,
+    create_temporary_schema,
+    drop_temporary_schema,
+    quote_schema,
+)
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
+ALEMBIC_CONFIG = Path(__file__).resolve().parents[1] / "alembic.ini"
 
 pytestmark = pytest.mark.skipif(
     not TEST_DATABASE_URL, reason="TEST_DATABASE_URL absent : test PostgreSQL ignoré"
 )
 
 
-def _dsn() -> str:
-    return TEST_DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
-
-
-async def _reset_schema() -> None:
-    connection = await asyncpg.connect(_dsn())
+@pytest.fixture()
+def isolated_schema():
+    schema = asyncio.run(create_temporary_schema(TEST_DATABASE_URL))
     try:
-        await connection.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+        yield schema
     finally:
-        await connection.close()
+        _cleanup_migration_schema(schema)
 
 
-def _alembic(*args: str) -> subprocess.CompletedProcess:
-    env = dict(os.environ)
-    env["DATABASE_URL"] = TEST_DATABASE_URL
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
+def _cleanup_migration_schema(schema: TemporarySchema) -> None:
+    async def current_revision() -> str | None:
+        engine = create_schema_engine(TEST_DATABASE_URL, schema)
+        try:
+            async with engine.connect() as connection:
+                await assert_schema(connection, schema)
+                exists = (
+                    await connection.execute(text("SELECT to_regclass('alembic_version')"))
+                ).scalar_one_or_none()
+                if exists is None:
+                    return None
+                return (
+                    await connection.execute(
+                        text("SELECT version_num FROM alembic_version LIMIT 1")
+                    )
+                ).scalar_one_or_none()
+        finally:
+            await engine.dispose()
+
+    revision = asyncio.run(current_revision())
+    if revision:
+        _alembic(schema, "downgrade", "base")
+
+    remaining = asyncio.run(_tables(schema))
+    if remaining == {"alembic_version"}:
+        async def remove_empty_version_table() -> None:
+            engine = create_schema_engine(TEST_DATABASE_URL, schema)
+            try:
+                async with engine.begin() as connection:
+                    await assert_schema(connection, schema)
+                    await connection.exec_driver_sql(
+                        f"DROP TABLE {quote_schema(schema.name)}.alembic_version"
+                    )
+            finally:
+                await engine.dispose()
+
+        asyncio.run(remove_empty_version_table())
+        remaining = asyncio.run(_tables(schema))
+    if remaining:
+        raise RuntimeError(
+            "Temporary schema still contains unrecognized tables; refusing to drop it."
+        )
+    asyncio.run(drop_temporary_schema(TEST_DATABASE_URL, schema))
 
 
-async def _tables() -> set[str]:
-    connection = await asyncpg.connect(_dsn())
+def _alembic(schema: TemporarySchema, *args: str) -> None:
+    async def run() -> None:
+        engine = create_schema_engine(TEST_DATABASE_URL, schema)
+        try:
+            async with engine.begin() as connection:
+                await assert_schema(connection, schema)
+
+                def invoke(sync_connection) -> None:
+                    config = Config(str(ALEMBIC_CONFIG))
+                    config.attributes["connection"] = sync_connection
+                    action, *action_args = args
+                    getattr(command, action)(config, *action_args)
+
+                await connection.run_sync(invoke)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+
+
+async def _tables(schema: TemporarySchema) -> set[str]:
+    engine = create_schema_engine(TEST_DATABASE_URL, schema)
     try:
-        rows = await connection.fetch("select tablename from pg_tables where schemaname='public'")
-        return {row["tablename"] for row in rows}
+        async with engine.connect() as connection:
+            await assert_schema(connection, schema)
+            rows = await connection.execute(
+                text(
+                    "select tablename from pg_tables "
+                    "where schemaname = current_schema()"
+                )
+            )
+            return set(rows.scalars().all())
     finally:
-        await connection.close()
+        await engine.dispose()
 
 
-def test_migrations_apply_and_revert() -> None:
-    asyncio.run(_reset_schema())
+async def _audit_triggers(schema: TemporarySchema) -> set[str]:
+    engine = create_schema_engine(TEST_DATABASE_URL, schema)
+    try:
+        async with engine.connect() as connection:
+            await assert_schema(connection, schema)
+            rows = await connection.execute(
+                text(
+                    "select t.tgname from pg_trigger t "
+                    "join pg_class c on c.oid = t.tgrelid "
+                    "join pg_namespace n on n.oid = c.relnamespace "
+                    "where n.nspname = current_schema() "
+                    "and c.relname = 'admin_audit_log' "
+                    "and t.tgname in ("
+                    "'trg_admin_audit_immutable', 'trg_admin_audit_no_truncate') "
+                    "and t.tgenabled = 'O' and not t.tgisinternal"
+                )
+            )
+            return set(rows.scalars().all())
+    finally:
+        await engine.dispose()
 
-    upgrade = _alembic("upgrade", "head")
-    assert upgrade.returncode == 0, upgrade.stderr
 
-    tables = asyncio.run(_tables())
+async def _audit_table_privileges(schema: TemporarySchema) -> set[str]:
+    engine = create_schema_engine(TEST_DATABASE_URL, schema)
+    try:
+        async with engine.connect() as connection:
+            await assert_schema(connection, schema)
+            rows = await connection.execute(
+                text(
+                    "select privilege "
+                    "from unnest(array['INSERT','UPDATE','DELETE','TRUNCATE']) "
+                    "as p(privilege) "
+                    "where has_table_privilege(current_user, "
+                    "to_regclass('admin_audit_log'), privilege)"
+                )
+            )
+            return set(rows.scalars().all())
+    finally:
+        await engine.dispose()
+
+
+async def _audit_mutation_blocked(schema: TemporarySchema, sql: str) -> bool:
+    engine = create_schema_engine(TEST_DATABASE_URL, schema)
+    try:
+        async with engine.connect() as connection:
+            await assert_schema(connection, schema)
+            try:
+                await connection.execute(text(sql))
+                await connection.commit()
+                return False
+            except DBAPIError:
+                await connection.rollback()
+                return True
+    finally:
+        await engine.dispose()
+
+
+def test_migrations_apply_and_revert(isolated_schema: TemporarySchema) -> None:
+    _alembic(isolated_schema, "upgrade", "head")
+
+    tables = asyncio.run(_tables(isolated_schema))
     assert {
         "admin_user",
         "admin_role",
@@ -69,35 +189,60 @@ def test_migrations_apply_and_revert() -> None:
         "admin_audit_log",
     }.issubset(tables)
 
-    downgrade = _alembic("downgrade", "base")
-    assert downgrade.returncode == 0, downgrade.stderr
-    remaining = asyncio.run(_tables())
+    _alembic(isolated_schema, "downgrade", "base")
+    remaining = asyncio.run(_tables(isolated_schema))
     assert "admin_session" not in remaining
 
 
-def test_audit_table_rejects_mutation() -> None:
-    asyncio.run(_reset_schema())
-    assert _alembic("upgrade", "head").returncode == 0
+def test_audit_table_rejects_update_delete_and_truncate(
+    isolated_schema: TemporarySchema,
+) -> None:
+    _alembic(isolated_schema, "upgrade", "head")
 
-    async def scenario() -> tuple[bool, bool]:
-        connection = await asyncpg.connect(_dsn())
+    assert asyncio.run(_audit_triggers(isolated_schema)) == {
+        "trg_admin_audit_immutable",
+        "trg_admin_audit_no_truncate",
+    }
+    assert asyncio.run(_audit_table_privileges(isolated_schema)) == {
+        "INSERT",
+        "UPDATE",
+        "DELETE",
+        "TRUNCATE",
+    }
+
+    async def insert_audit_row() -> None:
+        engine = create_schema_engine(TEST_DATABASE_URL, isolated_schema)
         try:
-            await connection.execute(
-                "insert into admin_audit_log(action,result,entry_hmac) "
-                "values ('test','success','abc')"
-            )
-            update_blocked = False
-            delete_blocked = False
-            try:
-                await connection.execute("update admin_audit_log set result='x'")
-            except asyncpg.PostgresError:
-                update_blocked = True
-            try:
-                await connection.execute("delete from admin_audit_log")
-            except asyncpg.PostgresError:
-                delete_blocked = True
-            return update_blocked, delete_blocked
+            async with engine.begin() as connection:
+                await assert_schema(connection, isolated_schema)
+                await connection.execute(
+                    text(
+                        "insert into admin_audit_log(action,result,entry_hmac) "
+                        "values ('test','success','abc')"
+                    )
+                )
         finally:
-            await connection.close()
+            await engine.dispose()
 
-    assert asyncio.run(scenario()) == (True, True)
+    asyncio.run(insert_audit_row())
+    for sql in (
+        "update admin_audit_log set result='x'",
+        "delete from admin_audit_log",
+        "truncate table admin_audit_log",
+    ):
+        assert asyncio.run(_audit_mutation_blocked(isolated_schema, sql)), sql
+
+    async def remaining_audit_rows() -> int:
+        engine = create_schema_engine(TEST_DATABASE_URL, isolated_schema)
+        try:
+            async with engine.connect() as connection:
+                await assert_schema(connection, isolated_schema)
+                return (
+                    await connection.execute(
+                        text("select count(*) from admin_audit_log")
+                    )
+                ).scalar_one()
+        finally:
+            await engine.dispose()
+
+    assert asyncio.run(remaining_audit_rows()) == 1
