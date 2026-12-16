@@ -10,7 +10,13 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
+
+# Valeurs sslmode PostgreSQL usuelles, toutes acceptées telles quelles par
+# asyncpg (asyncpg.connect(ssl=...) les convertit en SSLMode / SSLContext).
+_ASYNCPG_SSL_MODES = frozenset(
+    {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
+)
 
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -192,16 +198,70 @@ class Settings(BaseSettings):
     def csrf_cookie_name(self) -> str:
         return f"{_COOKIE_PREFIX}bsadmin_csrf" if self.cookie_secure else "bsadmin_csrf"
 
+    @staticmethod
+    def _normalise_asyncpg_query(query: str) -> str:
+        """Réécrit ``sslmode=...`` en ``ssl=...`` sans réencoder les autres paires.
+
+        SQLAlchemy asyncpg transmet chaque paramètre de requête comme argument
+        nommé à ``asyncpg.connect()``, qui n'accepte pas ``sslmode``. La valeur
+        est préservée telle quelle (elle est identique en PostgreSQL et
+        asyncpg), les autres paramètres restent octet pour octet identiques et
+        aucun doublon ``ssl`` n'est produit.
+        """
+        if not query:
+            return query
+        rewritten: list[str] = []
+        seen_ssl = False
+        for pair in query.split("&"):
+            key, sep, value = pair.partition("=")
+            if key.lower() == "sslmode":
+                if not sep:
+                    raise ValueError(
+                        "sslmode doit avoir une valeur (ex. sslmode=require)."
+                    )
+                mode = value.strip().lower()
+                if mode not in _ASYNCPG_SSL_MODES:
+                    raise ValueError(
+                        f"sslmode={value!r} non supporté par asyncpg. "
+                        f"Valeurs acceptées : {sorted(_ASYNCPG_SSL_MODES)}."
+                    )
+                if seen_ssl:
+                    continue  # un paramètre ssl explicite est déjà présent
+                seen_ssl = True
+                rewritten.append(f"ssl={mode}")
+                continue
+            if key.lower() == "ssl":
+                if seen_ssl:
+                    continue  # déduplication : premier ssl conservé
+                seen_ssl = True
+            rewritten.append(pair)
+        return "&".join(rewritten)
+
+    @classmethod
+    def _normalise_asyncpg_dsn(cls, dsn: str) -> str:
+        """Convertit une URL PostgreSQL en DSN asyncpg équivalent.
+
+        Accepte ``postgres://``, ``postgresql://`` et ``postgresql+asyncpg://``,
+        convertit ``sslmode`` en ``ssl`` et préserve identifiants, hôte, port,
+        nom de base et paramètres supplémentaires.
+        """
+        parts = urlsplit(dsn)
+        scheme = parts.scheme.lower()
+        if scheme in {"postgres", "postgresql", "postgresql+asyncpg"}:
+            scheme = "postgresql+asyncpg"
+        else:
+            return dsn
+        query = cls._normalise_asyncpg_query(parts.query)
+        return urlunsplit((scheme, parts.netloc, parts.path, query, parts.fragment))
+
     @property
     def database_dsn(self) -> str | None:
         if not self.database_url:
             return None
         dsn = self.database_url.get_secret_value()
-        if dsn.startswith("postgresql+asyncpg://"):
-            return dsn
-        if dsn.startswith("postgresql://"):
-            return "postgresql+asyncpg://" + dsn[len("postgresql://") :]
-        return dsn
+        if not dsn:
+            return None
+        return self._normalise_asyncpg_dsn(dsn)
 
     @property
     def database_configured(self) -> bool:
