@@ -24,8 +24,12 @@ def _clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         "LOG_LEVEL",
         "SESSION_SECRET",
         "ALLOWED_HOSTS",
+        "DATABASE_URL",
     ):
         monkeypatch.delenv(name, raising=False)
+    # Les tests ne doivent JAMAIS lire le .env local de la machine : il peut
+    # contenir d'anciennes informations de connexion sans rapport avec les tests.
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
 
 
 @pytest.fixture()
