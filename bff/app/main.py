@@ -22,6 +22,7 @@ from starlette.types import ASGIApp
 from app.agent import router as agent_router
 from app.api.cockpit import router as cockpit_router
 from app.api.health import router as health_router
+from app.api.laz_admin import router as laz_admin_router
 from app.api.me import router as me_router
 from app.api.providers import router as providers_router
 from app.api.providers_catalog import router as catalog_router
@@ -181,6 +182,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     application.include_router(audit_router)
     application.include_router(providers_router)
     application.include_router(catalog_router)
+    application.include_router(laz_admin_router)
     frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
     if frontend_dir.is_dir():
 

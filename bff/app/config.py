@@ -85,6 +85,8 @@ class Settings(BaseSettings):
     mistral_admin_api_key: SecretStr | None = None
     agent_btp_api_url: str | None = None
     agent_btp_api_key: SecretStr | None = None
+    laz_api_url: str | None = None
+    laz_admin_api_key: SecretStr | None = None
 
     @field_validator("log_level")
     @classmethod
