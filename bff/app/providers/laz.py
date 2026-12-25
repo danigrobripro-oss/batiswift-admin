@@ -1,4 +1,10 @@
-"""Adaptateur metadata-only vers le control-plane Laz."""
+"""Adaptateur metadata-only vers le control-plane Laz.
+
+La lecture est strictement bornée à des champs de gouvernance. La seule
+mutation exposée est PATCH access (rôle / statut d'une appartenance) ; aucune
+mutation d'entitlements n'est proxyfiée : le registre central Laz reste la
+source de vérité des droits.
+"""
 from __future__ import annotations
 
 from typing import Any
@@ -10,7 +16,7 @@ from app.errors import AppError
 _BASE_PATH = "/api/v1/admin/ecosystem"
 _LIST_KEYS = {
     "companies": ("id", "name", "trade", "subscription_plan", "created_at"),
-    "access": ("company_id", "user_id", "role", "is_active", "created_at"),
+    "access": ("company_id", "membership_id", "user_id", "role", "is_active", "created_at"),
     "integrations": (
         "company_id",
         "pro_client_id",
@@ -109,3 +115,58 @@ async def fetch_laz_metadata(
     if kind in _DICT_KEYS:
         return _record(payload, kind)
     raise AppError("Type de métadonnées Laz invalide.", status_code=500)
+
+
+_MUTATION_KEYS = ("company_id", "membership_id", "user_id", "role", "is_active")
+_MUTATION_FIELDS = {"role", "is_active"}
+
+
+async def patch_laz_access(
+    base_url: str,
+    api_key: str,
+    company_id: str,
+    membership_id: str,
+    payload: dict[str, Any],
+    *,
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Proxifie la mutation bornée PATCH access du control-plane Laz.
+
+    Seuls les champs ``role`` et ``is_active`` sont acceptés et la réponse est
+    filtrée sur une liste blanche de métadonnées (aucune donnée métier privée).
+    """
+    if not base_url.strip() or not api_key.strip():
+        raise AppError("Control-plane Laz non configuré.", status_code=503)
+    if not payload or set(payload) - _MUTATION_FIELDS:
+        raise AppError("Charge utile de mutation Laz invalide.", status_code=400)
+    headers = {
+        "X-Admin-Key": api_key.strip(),
+        "X-Admin-Confirm": "confirm",
+    }
+    if request_id:
+        headers["X-Request-ID"] = request_id
+    try:
+        async with httpx.AsyncClient(
+            base_url=base_url.rstrip("/"), headers=headers, timeout=10.0
+        ) as client:
+            response = await client.patch(
+                f"{_BASE_PATH}/companies/{company_id}/access/{membership_id}",
+                json=payload,
+            )
+    except (httpx.TimeoutException, httpx.NetworkError, httpx.HTTPError) as exc:
+        raise AppError("Control-plane Laz indisponible.", status_code=503) from exc
+    if response.status_code == 404:
+        raise AppError("Ressource Laz introuvable.", status_code=404)
+    if response.status_code == 409:
+        raise AppError("Conflit Laz : mutation refusée.", status_code=409)
+    if response.status_code in {400, 422}:
+        raise AppError("Requête de mutation Laz refusée.", status_code=400)
+    if response.status_code != 200:
+        raise AppError("Control-plane Laz indisponible.", status_code=503)
+    try:
+        data = response.json()
+    except (TypeError, ValueError) as exc:
+        raise AppError("Réponse Laz invalide.", status_code=503) from exc
+    if not isinstance(data, dict):
+        raise AppError("Réponse Laz invalide.", status_code=503)
+    return {key: _scalar(data[key]) for key in _MUTATION_KEYS if key in data}
