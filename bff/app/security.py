@@ -16,6 +16,10 @@ def client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
+def _path_matches(path: str, prefixes: tuple[str, ...]) -> bool:
+    return any(path == prefix or path.startswith(prefix + "/") for prefix in prefixes)
+
+
 async def current_session(request: Request) -> SessionContext | None:
     services = getattr(request.app.state, "services", None)
     if services is None:
@@ -54,37 +58,46 @@ def require_session(request: Request) -> SessionContext:
     pii_paths = (
         "/api/me",
         "/api/audit/checklist",
-        "/webauthn/devices",
-        "/recovery/status",
+        "/auth/webauthn/devices",
+        "/auth/recovery/status",
     )
     read_paths = (
         "/api/me",
         "/api/agent/status",
         "/api/agent/events",
-        "/providers",
-        "/active",
-        "/switching-guide",
-        "/categories",
+        "/api/catalog/providers",
+        "/api/catalog/active",
+        "/api/catalog/switching-guide",
+        "/api/catalog/categories",
+        "/api/admin/laz",
+    )
+    # Ces routes agissent uniquement sur le compte de la session courante.
+    # Leurs contrôles propres (CSRF, propriété du passkey et step-up) restent
+    # obligatoires dans les routes ; ils ne doivent pas être bloqués par le rôle.
+    self_service_paths = (
+        "/auth/webauthn/register-options",
+        "/auth/webauthn/register-verify",
+        "/auth/webauthn/devices",
+        "/auth/webauthn/reauth-options",
+        "/auth/webauthn/reauth-verify",
+        "/auth/recovery/generate",
+        "/auth/recovery/status",
     )
     if "admin" not in roles:
-        if method not in {"GET", "HEAD", "OPTIONS"} and path != "/auth/logout":
+        self_service = _path_matches(path, self_service_paths)
+        if (
+            method not in {"GET", "HEAD", "OPTIONS"}
+            and path != "/auth/logout"
+            and not self_service
+        ):
             raise ForbiddenError(detail="Seul le rôle administrateur peut modifier ces données.")
-        allowed = path == "/auth/logout"
+        allowed = path == "/auth/logout" or self_service
         if "admin_finance" in roles:
-            allowed = any(
-                path == prefix or path.startswith(prefix + "/")
-                for prefix in finance_paths
-            )
+            allowed = allowed or _path_matches(path, finance_paths)
         if "admin_pii" in roles:
-            allowed = allowed or any(
-                path == prefix or path.startswith(prefix + "/")
-                for prefix in pii_paths
-            )
+            allowed = allowed or _path_matches(path, pii_paths)
         if "admin_read" in roles:
-            allowed = allowed or any(
-                path == prefix or path.startswith(prefix + "/")
-                for prefix in read_paths
-            )
+            allowed = allowed or _path_matches(path, read_paths)
         if not allowed:
             raise ForbiddenError(detail="Votre rôle ne permet pas de consulter cette ressource.")
     return context

@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bff
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: batiswift_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d batiswift_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: bff/requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Check Python syntax
+        run: python -m compileall -q app migrations tests
+      - name: Check Alembic graph
+        run: python -m alembic heads
+        env:
+          DATABASE_URL: "sqlite:///:memory:"
+      - name: Lint
+        run: python -m ruff check app tests
+      - name: Run PostgreSQL tests
+        run: python -m pytest -q
+        env:
+          TEST_DATABASE_URL: "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/batiswift_test"

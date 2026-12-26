@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from app.ai.registry import get_provider
-from app.security import current_session, require_session
+from app.security import current_session, require_csrf, require_session
 
 router = APIRouter(tags=["agent"])
 
@@ -113,5 +113,6 @@ async def agent_events(request: Request) -> dict[str, Any]:
 @router.post("/api/agent/analyze")
 async def agent_analyze(request: Request) -> dict[str, Any]:
     await current_session(request)
-    require_session(request)
+    context = require_session(request)
+    require_csrf(request, context)
     return _core.manual_analyze({})

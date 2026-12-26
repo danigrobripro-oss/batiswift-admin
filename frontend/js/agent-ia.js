@@ -23,6 +23,12 @@ async function api(path, options = {}) {
   return r.status === 204 ? null : r.json();
 }
 
+function getCsrfToken() {
+  const csrfCookie = document.cookie.split("; ").find(item =>
+    ["__Host-bsadmin_csrf", "bsadmin_csrf"].includes(item.split("=")[0]));
+  return csrfCookie ? decodeURIComponent(csrfCookie.split("=")[1]) : "";
+}
+
 const analyses = [];
 
 function appendMsg(text, type = "agent") {
@@ -136,9 +142,13 @@ async function sendMessage() {
 
   try {
     const model = document.getElementById("model-selector").value;
+    const csrfToken = getCsrfToken();
     const result = await api("/api/agent/analyze", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+      },
       body: JSON.stringify({ query: text, model }),
     });
     if (!result) return;
@@ -169,8 +179,7 @@ document.getElementById("chat-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
 });
 document.getElementById("logout-btn").addEventListener("click", async () => {
-  const csrfCookie = document.cookie.split("; ").find(item => ["__Host-bsadmin_csrf", "bsadmin_csrf"].includes(item.split("=")[0]));
-  const csrfToken = csrfCookie ? decodeURIComponent(csrfCookie.split("=")[1]) : "";
+  const csrfToken = getCsrfToken();
   await api("/auth/logout", { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {} });
   window.location.assign(`${API_BASE}/auth/login`);
 });

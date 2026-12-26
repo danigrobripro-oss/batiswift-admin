@@ -142,7 +142,11 @@ async function syncStripe() {
   btn.disabled = true;
   btn.textContent = "Synchronisation…";
   try {
-    const r = await api("/api/finance/sync/stripe", { method: "POST" });
+    const csrfToken = getCsrfToken();
+    const r = await api("/api/finance/sync/stripe", {
+      method: "POST",
+      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
+    });
     if (r) { btn.textContent = `✓ ${r.created_or_updated} entrée(s)`; await loadFinances(); }
     setTimeout(() => { btn.textContent = "↻ Synchro. Stripe"; btn.disabled = false; }, 3000);
   } catch (e) {
@@ -156,7 +160,11 @@ async function syncCC() {
   btn.disabled = true;
   btn.textContent = "Synchronisation…";
   try {
-    const r = await api("/api/finance/sync/clevercloud", { method: "POST" });
+    const csrfToken = getCsrfToken();
+    const r = await api("/api/finance/sync/clevercloud", {
+      method: "POST",
+      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
+    });
     if (r) { btn.textContent = `✓ ${r.created_or_updated} entrée(s)`; await loadFinances(); }
     setTimeout(() => { btn.textContent = "↻ Synchro. Clever Cloud"; btn.disabled = false; }, 3000);
   } catch (e) {

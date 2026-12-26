@@ -9,10 +9,6 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import async_sessionmaker
-
 from _postgres_isolation import (
     TemporarySchema,
     assert_schema,
@@ -20,6 +16,10 @@ from _postgres_isolation import (
     create_temporary_schema,
     drop_temporary_schema,
 )
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
 from app.auth.session import SessionRecord, SessionService
 from app.auth.tokens import sha256_hex
 from app.config import Settings
@@ -191,7 +191,7 @@ async def test_duplicate_token_hash_is_rejected_then_recovers(context) -> None:
 async def test_rotate_on_revoked_session_returns_false(context) -> None:
     _, store, service, _, user_id = context
     raw, record = await service.create(user_id)
-    await store.revoke(record.id)
+    await store.revoke(record.id, NOW)
 
     rotated = await store.rotate(
         record.id,

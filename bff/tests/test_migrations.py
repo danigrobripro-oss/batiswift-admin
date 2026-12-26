@@ -7,11 +7,6 @@ import os
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
-
 from _postgres_isolation import (
     TemporarySchema,
     assert_schema,
@@ -20,6 +15,10 @@ from _postgres_isolation import (
     drop_temporary_schema,
     quote_schema,
 )
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 ALEMBIC_CONFIG = Path(__file__).resolve().parents[1] / "alembic.ini"
