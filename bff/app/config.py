@@ -12,14 +12,14 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 
+from pydantic import SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
 # Valeurs sslmode PostgreSQL usuelles, toutes acceptées telles quelles par
 # asyncpg (asyncpg.connect(ssl=...) les convertit en SSLMode / SSLContext).
 _ASYNCPG_SSL_MODES = frozenset(
     {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
 )
-
-from pydantic import SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["development", "test", "staging", "production"]
 

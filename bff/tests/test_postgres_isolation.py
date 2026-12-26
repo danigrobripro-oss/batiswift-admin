@@ -3,7 +3,6 @@ from __future__ import annotations
 import uuid
 
 import pytest
-
 from _postgres_isolation import (
     TemporarySchema,
     may_drop_schema,
