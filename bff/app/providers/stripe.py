@@ -44,7 +44,10 @@ async def fetch_summary(base_url: str | None, api_key: str | None) -> dict[str, 
     try:
         payload = response.json()
     except (TypeError, ValueError):
-        return _empty_summary("error", f"Agent BTP Stripe: HTTP {response.status_code}, invalid JSON")
+        return _empty_summary(
+            "error",
+            f"Agent BTP Stripe: HTTP {response.status_code}, invalid JSON",
+        )
     if not isinstance(payload, dict):
         return _empty_summary("error", "Agent BTP Stripe: réponse JSON invalide")
 
