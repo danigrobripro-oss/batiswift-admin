@@ -182,6 +182,73 @@ def test_cockpit_displays_agent_btp_measured_tokens_without_inventing_costs() ->
     assert "40" in compatible["consumption"]
 
 
+def test_cockpit_reads_stripe_through_agent_btp_and_keeps_currencies_separate() -> None:
+    settings = Settings(
+        app_env="test",
+        csrf_key="c" * 40,
+        agent_btp_api_url="https://agent.example",
+        agent_btp_api_key="shared-secret",
+    )
+    client = _app(settings=settings)
+    client.cookies.set("bsadmin_session", "good")
+    commercial = {
+        "connection": "connected",
+        "components": {},
+        "metrics_available": False,
+        "errors": [],
+        "price_tiers": {},
+        "quality": {},
+        "sectors": {},
+        "departments": {},
+        "payments": {},
+    }
+    usage = {
+        "connection": "not_configured",
+        "providers": {},
+        "tasks": [],
+        "errors": [],
+    }
+    stripe_summary = {
+        "connection": "configured",
+        "balance": {
+            "available": [
+                {"amount": 1000, "currency": "eur"},
+                {"amount": 2000, "currency": "usd"},
+            ],
+            "pending": [],
+        },
+        "payments": [
+            {"status": "succeeded", "amount": 5000, "currency": "eur"},
+            {"status": "succeeded", "amount": 7000, "currency": "usd"},
+        ],
+        "refunds": [],
+        "fees": [],
+        "subscriptions": [],
+        "invoices": [],
+        "errors": [],
+    }
+
+    with patch(
+        "app.api.cockpit.fetch_stripe",
+        return_value=stripe_summary,
+    ) as fetch_stripe, patch(
+        "app.api.cockpit.fetch_commercial_summary",
+        return_value=commercial,
+    ), patch(
+        "app.api.cockpit.fetch_ai_usage_summary",
+        return_value=usage,
+    ):
+        response = client.get("/api/cockpit")
+
+    assert response.status_code == 200
+    body = response.json()
+    fetch_stripe.assert_awaited_once_with("https://agent.example", "shared-secret")
+    assert body["financial"]["turnover"]["status"] == "currency_unavailable"
+    assert body["financial_by_currency"]["EUR"]["turnover"] == 50.0
+    assert body["financial_by_currency"]["USD"]["turnover"] == 70.0
+    assert body["financial_by_currency"]["USD"]["balance_available"] == 20.0
+
+
 def test_cockpit_propagates_ai_tasks_and_real_connector_incidents() -> None:
     settings = Settings(
         app_env="test",

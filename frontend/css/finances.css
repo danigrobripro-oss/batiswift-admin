@@ -16,6 +16,8 @@ tr:last-child td { border-bottom: 0; }
 .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
 .kpi-value.positive { color: var(--success); }
 .kpi-value.negative { color: #c0392b; }
+.notice.currency-breakdown { display: block; }
+.currency-breakdown strong { display: block; margin-bottom: 8px; }
 .sync-row { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 16px; align-items: center; }
 .sync-btn { border: 0; border-radius: 9px; background: var(--violet); color: #fff; padding: 9px 14px; cursor: pointer; font-size: 12px; }
 .sync-btn:disabled { opacity: .5; cursor: default; }

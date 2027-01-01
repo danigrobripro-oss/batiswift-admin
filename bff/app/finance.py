@@ -39,3 +39,40 @@ def _amounts(stripe_summary: dict[str, Any] | None) -> dict[str, Any]:
         "fees": metric(fees_val),
         "balance_available": metric(balance_val),
     }
+
+
+def _amounts_by_currency(
+    stripe_summary: dict[str, Any] | None,
+) -> dict[str, dict[str, float]]:
+    """Return Stripe totals per currency without converting or combining them."""
+    if not stripe_summary or stripe_summary.get("connection") != "configured":
+        return {}
+
+    totals: dict[str, dict[str, Decimal]] = {}
+
+    def add(rows: Any, field: str, bucket: str, succeeded_only: bool = False) -> None:
+        if not isinstance(rows, list):
+            return
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if succeeded_only and row.get("status") != "succeeded":
+                continue
+            currency = str(row.get("currency") or "").upper()
+            amount = row.get(field)
+            if not currency or amount is None:
+                continue
+            totals.setdefault(currency, {}).setdefault(bucket, Decimal(0))
+            totals[currency][bucket] += Decimal(str(amount)) / Decimal(100)
+
+    add(stripe_summary.get("payments"), "amount", "turnover", succeeded_only=True)
+    add(stripe_summary.get("refunds"), "amount", "refunds")
+    add(stripe_summary.get("fees"), "fee", "fees")
+    balance = stripe_summary.get("balance")
+    if isinstance(balance, dict):
+        add(balance.get("available"), "amount", "balance_available")
+
+    return {
+        currency: {metric: float(value) for metric, value in values.items()}
+        for currency, values in sorted(totals.items())
+    }

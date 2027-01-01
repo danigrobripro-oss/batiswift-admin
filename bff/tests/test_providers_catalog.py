@@ -112,10 +112,12 @@ class TestAssessStatus:
         assert p is not None
         assert assess_status(p, set()) == "available"
 
-    def test_active_stripe_with_key(self) -> None:
+    def test_active_stripe_with_agent_btp_connection(self) -> None:
         p = get_provider("stripe")
         assert p is not None
-        assert assess_status(p, {"STRIPE_SECRET_KEY"}) == "active"
+        assert assess_status(
+            p, {"AGENT_BTP_API_URL", "AGENT_BTP_API_KEY"}
+        ) == "active"
 
     def test_inactive_brevo_without_key(self) -> None:
         p = get_provider("brevo")

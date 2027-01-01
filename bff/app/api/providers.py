@@ -95,13 +95,14 @@ async def stripe_provider(request: Request) -> dict:
     require_session(request)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = (
-        settings.stripe_secret_key.get_secret_value()
-        if settings.stripe_secret_key
+    api_key = (
+        settings.agent_btp_api_key.get_secret_value()
+        if settings.agent_btp_api_key
         else None
     )
+    base_url = settings.agent_btp_api_url
     started = datetime.now(UTC)
-    if not token:
+    if not base_url or not api_key:
         await _record_sync(services, "stripe", started, "not_configured", 0, [])
         return {
             "connection": "not_configured",
@@ -114,8 +115,16 @@ async def stripe_provider(request: Request) -> dict:
             "last_sync": None,
             "errors": [],
         }
-    data = await fetch_stripe(token)
-    status = "success" if not data.get("errors") else "partial"
+    data = await fetch_stripe(base_url, api_key)
+    status = (
+        "success"
+        if data.get("connection") == "configured" and not data.get("errors")
+        else "partial"
+        if data.get("connection") == "partial"
+        else "error"
+        if data.get("connection") == "error"
+        else "not_configured"
+    )
     count = (
         len(data.get("payments", []))
         + len(data.get("subscriptions", []))
@@ -186,19 +195,30 @@ async def finance_sync_stripe(request: Request) -> dict:
     require_csrf(request, context)
     settings = request.app.state.settings
     services = request.app.state.services
-    token = (
-        settings.stripe_secret_key.get_secret_value()
-        if settings.stripe_secret_key
+    api_key = (
+        settings.agent_btp_api_key.get_secret_value()
+        if settings.agent_btp_api_key
         else None
     )
+    base_url = settings.agent_btp_api_url
     started = datetime.now(UTC)
-    if not token or services is None or getattr(services, "engine", None) is None:
+    if (
+        not base_url
+        or not api_key
+        or services is None
+        or getattr(services, "engine", None) is None
+    ):
         return {"status": "not_configured", "created_or_updated": 0, "errors": []}
     try:
-        data = await fetch_stripe(token)
+        data = await fetch_stripe(base_url, api_key)
     except Exception as exc:
         await _record_sync(services, "stripe", started, "error", 0, [type(exc).__name__])
         return {"status": "error", "created_or_updated": 0, "errors": [type(exc).__name__]}
+    if data.get("connection") not in {"configured", "partial"}:
+        status = str(data.get("connection") or "error")
+        errors = data.get("errors", [])
+        await _record_sync(services, "stripe", started, status, 0, errors)
+        return {"status": status, "created_or_updated": 0, "errors": errors}
     factory = async_sessionmaker(services.engine, expire_on_commit=False)
     async with factory() as session:
         result = await sync_stripe_entries(session, data)

@@ -223,7 +223,6 @@ async def catalog_active(request: Request) -> dict:
     _check = [
         ("CLEVERCLOUD_API_TOKEN", getattr(settings, "clevercloud_api_token", None)),
         ("CLEVERCLOUD_API_BASE", getattr(settings, "clevercloud_api_base", None)),
-        ("STRIPE_SECRET_KEY", getattr(settings, "stripe_secret_key", None)),
         ("MISTRAL_API_KEY", getattr(settings, "mistral_api_key", None)),
         ("MISTRAL_ADMIN_API_KEY", getattr(settings, "mistral_admin_api_key", None)),
         ("AGENT_BTP_API_URL", getattr(settings, "agent_btp_api_url", None)),

@@ -67,6 +67,11 @@ h2 { font-size: 20px; letter-spacing: -.02em; }
 .two-columns { display: grid; grid-template-columns: 1.35fr .65fr; gap: 12px; margin-bottom: 20px; }
 .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 18px; }
 .metric-grid.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.currency-breakdown { margin-top: 12px; overflow-x: auto; }
+.currency-breakdown table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.currency-breakdown th, .currency-breakdown td { padding: 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.currency-breakdown th:first-child, .currency-breakdown td:first-child { text-align: left; }
+.currency-breakdown th { color: var(--muted); font-weight: 600; }
 .provider-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .provider-card { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 16px; }
 .provider-card header { display: flex; justify-content: space-between; gap: 10px; }

@@ -47,6 +47,7 @@ function statusLabel(status) {
     available: "Disponible",
     configured: "Configuré",
     measured: "Mesuré",
+    currency_unavailable: "Devise non consolidée",
   };
   return labels[status] || status;
 }
@@ -67,6 +68,42 @@ function renderMetrics(containerId, metrics) {
     card.querySelector(".metric-status").textContent = statusLabel(metric.status);
     container.appendChild(card);
   });
+}
+
+function renderCurrencyBreakdown(totals) {
+  const container = $("financial-currency-breakdown");
+  if (!container) return;
+  const entries = Object.entries(totals || {});
+  if (entries.length === 0) {
+    container.textContent = "Répartition Stripe par devise indisponible.";
+    return;
+  }
+  const format = (value, currency) => {
+    if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+    try {
+      return value.toLocaleString("fr-FR", {
+        style: "currency",
+        currency: currency,
+      });
+    } catch (_) {
+      return `${value.toLocaleString("fr-FR")} ${currency}`;
+    }
+  };
+  const columns = [
+    ["turnover", "Chiffre d'affaires"],
+    ["refunds", "Remboursements"],
+    ["fees", "Frais"],
+    ["expenses", "Dépenses"],
+    ["balance_available", "Solde disponible"],
+  ];
+  container.innerHTML = `
+    <p>Les montants sont séparés par devise, sans conversion.</p>
+    <table><thead><tr><th>Devise</th>${columns.map(([, label]) => `<th>${escapeHtml(label)}</th>`).join("")}</tr></thead>
+    <tbody>${entries.sort(([a], [b]) => a.localeCompare(b)).map(([currency, values]) => `
+      <tr><td>${escapeHtml(currency)}</td>${columns.map(([key]) =>
+        `<td>${escapeHtml(format(values[key], currency))}</td>`).join("")}</tr>
+    `).join("")}</tbody></table>
+  `;
 }
 
 function renderProviders(providers) {
@@ -198,6 +235,7 @@ async function loadCockpit() {
     const cockpit = await api("/api/cockpit");
     if (!cockpit) return;
     renderMetrics("financial-grid", cockpit.financial);
+    renderCurrencyBreakdown(cockpit.financial_by_currency);
     renderMetrics("commercial-grid", cockpit.commercial);
     renderMarketplace(cockpit.marketplace);
     renderAlerts(cockpit.infrastructure?.alerts);

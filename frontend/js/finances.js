@@ -17,6 +17,7 @@ function fmtAmount(cents, currency = "eur") {
 }
 
 function fmtCurrencyAmount(amount, currency = "EUR") {
+  if (amount === null || amount === undefined) return "—";
   const value = Number(amount);
   const code = String(currency || "EUR").toUpperCase();
   if (!Number.isFinite(value)) return "?";
@@ -25,6 +26,31 @@ function fmtCurrencyAmount(amount, currency = "EUR") {
   } catch (_) {
     return `${value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${code}`;
   }
+}
+
+function renderCurrencyBreakdown(totals) {
+  const container = document.getElementById("financial-currency-breakdown");
+  if (!container) return;
+  const entries = Object.entries(totals || {});
+  if (entries.length === 0) {
+    container.textContent = "Répartition Stripe par devise indisponible.";
+    return;
+  }
+  const columns = [
+    ["turnover", "Chiffre d'affaires"],
+    ["refunds", "Remboursements"],
+    ["fees", "Frais"],
+    ["expenses", "Dépenses"],
+    ["balance_available", "Solde disponible"],
+  ];
+  container.innerHTML = `
+    <p>Les montants sont présentés séparément, sans conversion.</p>
+    <table><thead><tr><th>Devise</th>${columns.map(([, label]) => `<th>${escapeHtml(label)}</th>`).join("")}</tr></thead>
+    <tbody>${entries.sort(([a], [b]) => a.localeCompare(b)).map(([currency, values]) => `
+      <tr><td>${escapeHtml(currency)}</td>${columns.map(([key]) =>
+        `<td>${escapeHtml(fmtCurrencyAmount(values[key], currency))}</td>`).join("")}</tr>
+    `).join("")}</tbody></table>
+  `;
 }
 
 function fmtDate(ts) {
@@ -64,6 +90,7 @@ async function loadFinances() {
     const cockpit = await api("/api/cockpit");
     if (cockpit) {
       const f = cockpit.financial;
+      renderCurrencyBreakdown(cockpit.financial_by_currency);
       if (f.turnover?.value != null) {
         document.getElementById("kpi-ca").textContent = fmtAmount(Math.round(f.turnover.value * 100));
         document.getElementById("kpi-ca-sub").textContent = f.turnover.source ? `Source : ${f.turnover.source}` : "Mesuré";
@@ -84,16 +111,20 @@ async function loadFinances() {
     await loadEntries();
 
     const stripe = await api("/api/providers/stripe");
-    if (!stripe || stripe.connection === "not_configured") {
-      document.getElementById("payments-status").textContent = "Stripe non configuré";
-      document.getElementById("subs-status").textContent = "Stripe non configuré";
-      document.getElementById("payments-body").innerHTML = `<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:24px">Clé Stripe non configurée — renseigner STRIPE_SECRET_KEY.</td></tr>`;
-      document.getElementById("subs-body").innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px">Clé Stripe non configurée.</td></tr>`;
+    if (!stripe || ["not_configured", "error"].includes(stripe.connection)) {
+      const message = stripe?.connection === "error"
+        ? "Erreur de connexion au service Stripe central Agent BTP."
+        : "Connecteur Stripe central Agent BTP non configuré.";
+      document.getElementById("payments-status").textContent = "Stripe indisponible";
+      document.getElementById("subs-status").textContent = "Stripe indisponible";
+      document.getElementById("payments-body").innerHTML = `<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:24px">${escapeHtml(message)}</td></tr>`;
+      document.getElementById("subs-body").innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px">${escapeHtml(message)}</td></tr>`;
       return;
     }
 
     const payments = stripe.payments || [];
-    document.getElementById("payments-status").textContent = `${payments.length} paiement(s)`;
+    const partialLabel = stripe.connection === "partial" ? " · données partielles" : "";
+    document.getElementById("payments-status").textContent = `${payments.length} paiement(s)${partialLabel}`;
     document.getElementById("payments-body").innerHTML = payments.length === 0
       ? `<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:24px">Aucun paiement.</td></tr>`
       : payments.map(p => `
@@ -107,7 +138,7 @@ async function loadFinances() {
         </tr>`).join("");
 
     const subs = stripe.subscriptions || [];
-    document.getElementById("subs-status").textContent = `${subs.length} abonnement(s)`;
+    document.getElementById("subs-status").textContent = `${subs.length} abonnement(s)${partialLabel}`;
     document.getElementById("subs-body").innerHTML = subs.length === 0
       ? `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px">Aucun abonnement.</td></tr>`
       : subs.map(s => `
