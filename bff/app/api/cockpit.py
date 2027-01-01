@@ -7,13 +7,13 @@ from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db.models import FinancialEntry
 from app.errors import UnauthorizedError
-from app.finance import _amounts
+from app.finance import _amounts, _amounts_by_currency
 from app.providers.agent_btp_ai import fetch_ai_usage_summary
 from app.providers.commercial import fetch_commercial_summary
 from app.providers.stripe import fetch_summary as fetch_stripe
@@ -32,6 +32,7 @@ class Metric(BaseModel):
 class CockpitResponse(BaseModel):
     period: str
     financial: dict[str, Metric]
+    financial_by_currency: dict[str, dict[str, float]] = Field(default_factory=dict)
     commercial: dict[str, Metric]
     infrastructure: dict[str, object]
     providers: list[dict[str, object]]
@@ -53,6 +54,8 @@ def _provider(
     provider_id: str | None = None,
 ) -> dict[str, object]:
     configured = any(bool(os.environ.get(key)) for key in env_keys)
+    if name == "Stripe":
+        configured = all(bool(os.environ.get(key)) for key in env_keys)
     return {
         "id": provider_id or name.lower().replace(" ", "_"),
         "name": name,
@@ -77,12 +80,16 @@ async def cockpit(request: Request) -> CockpitResponse:
 
     # 1. Stripe financial summary
     stripe_summary = None
-    if settings.stripe_secret_key:
+    if settings.agent_btp_api_url and settings.agent_btp_api_key:
         try:
-            stripe_summary = await fetch_stripe(settings.stripe_secret_key.get_secret_value())
+            stripe_summary = await fetch_stripe(
+                settings.agent_btp_api_url,
+                settings.agent_btp_api_key.get_secret_value(),
+            )
         except Exception:
             stripe_summary = None
     amounts = _amounts(stripe_summary)
+    financial_by_currency = _amounts_by_currency(stripe_summary)
 
     financial = {
         "turnover": _metric("Chiffre d'affaires"),
@@ -102,6 +109,12 @@ async def cockpit(request: Request) -> CockpitResponse:
             source="stripe",
             label="Chiffre d'affaires",
         )
+    elif amounts["turnover"][1] == "currency_unavailable":
+        financial["turnover"] = Metric(
+            status="currency_unavailable",
+            source="stripe",
+            label="Chiffre d'affaires EUR (autres devises séparées)",
+        )
     if amounts["balance_available"][0] is not None:
         cash_val = float(amounts["balance_available"][0])
         financial["cash"] = Metric(
@@ -109,6 +122,12 @@ async def cockpit(request: Request) -> CockpitResponse:
             status=amounts["balance_available"][1],
             source="stripe",
             label="Trésorerie disponible",
+        )
+    elif amounts["balance_available"][1] == "currency_unavailable":
+        financial["cash"] = Metric(
+            status="currency_unavailable",
+            source="stripe",
+            label="Trésorerie EUR (autres devises séparées)",
         )
 
     # 2. Commercial metrics from Agent BTP (Marketplace)
@@ -220,35 +239,80 @@ async def cockpit(request: Request) -> CockpitResponse:
             async with factory() as session:
                 entries = (await session.execute(select(FinancialEntry))).scalars().all()
             if entries:
-                rev_entries = [e for e in entries if e.category == "revenue"]
-                exp_entries = [
-                    e for e in entries if e.category in {"expense", "fee", "refund"}
+                entries_source_is_current = (
+                    stripe_summary is not None
+                    and stripe_summary.get("connection") == "configured"
+                )
+                report_entries = [
+                    entry for entry in entries
+                    if not (entries_source_is_current and entry.provider == "stripe")
                 ]
-                if exp_entries:
-                    exp_sum = sum(Decimal(e.amount) for e in exp_entries)
+                rev_entries = [
+                    entry for entry in report_entries if entry.category == "revenue"
+                ]
+                exp_entries = [
+                    entry for entry in report_entries
+                    if entry.category in {"expense", "fee", "refund"}
+                ]
+                entry_categories = {
+                    "revenue": "turnover",
+                    "expense": "expenses",
+                    "fee": "fees",
+                    "refund": "refunds",
+                }
+                for entry in report_entries:
+                    currency = str(entry.currency or "").upper()
+                    bucket = entry_categories.get(entry.category)
+                    if not currency or not bucket:
+                        continue
+                    currency_totals = financial_by_currency.setdefault(currency, {})
+                    currency_totals[bucket] = currency_totals.get(bucket, 0.0) + float(
+                        Decimal(entry.amount)
+                    )
+
+                eur_exp_entries = [
+                    entry for entry in exp_entries
+                    if str(entry.currency or "").upper() == "EUR"
+                ]
+                if eur_exp_entries:
+                    exp_sum = sum(
+                        (Decimal(e.amount) for e in eur_exp_entries), Decimal(0)
+                    )
                     exp_status = (
                         "billed"
-                        if all(e.status == "billed" for e in exp_entries)
+                        if all(e.status == "billed" for e in eur_exp_entries)
                         else "measured"
                     )
                     financial["expenses"] = Metric(
                         value=float(exp_sum),
                         status=exp_status,
                         source="financial_entry",
-                        label="Dépenses",
+                        label="Dépenses EUR (autres devises séparées)",
                     )
-                if rev_entries and financial["turnover"].value is None:
-                    rev_sum = sum(Decimal(e.amount) for e in rev_entries)
+                elif exp_entries:
+                    financial["expenses"] = Metric(
+                        status="currency_unavailable",
+                        source="financial_entry",
+                        label="Dépenses EUR (autres devises séparées)",
+                    )
+                eur_rev_entries = [
+                    entry for entry in rev_entries
+                    if str(entry.currency or "").upper() == "EUR"
+                ]
+                if eur_rev_entries and financial["turnover"].value is None:
+                    rev_sum = sum(
+                        (Decimal(e.amount) for e in eur_rev_entries), Decimal(0)
+                    )
                     rev_status = (
                         "billed"
-                        if all(e.status == "billed" for e in rev_entries)
+                        if all(e.status == "billed" for e in eur_rev_entries)
                         else "measured"
                     )
                     financial["turnover"] = Metric(
                         value=float(rev_sum),
                         status=rev_status,
                         source="financial_entry",
-                        label="Chiffre d'affaires",
+                        label="Chiffre d'affaires EUR",
                     )
         except Exception:
             pass
@@ -281,7 +345,7 @@ async def cockpit(request: Request) -> CockpitResponse:
             "openai_compatible",
         ),
         _provider("Mistral", ("MISTRAL_API_KEY",)),
-        _provider("Stripe", ("STRIPE_SECRET_KEY",)),
+        _provider("Stripe", ("AGENT_BTP_API_URL", "AGENT_BTP_API_KEY")),
         _provider("Brevo", ("BREVO_API_KEY",)),
         _provider("Infobip", ("INFOBIP_API_KEY",)),
     ]
@@ -452,6 +516,7 @@ async def cockpit(request: Request) -> CockpitResponse:
     return CockpitResponse(
         period="Données disponibles",
         financial=financial,
+        financial_by_currency=financial_by_currency,
         commercial=commercial,
         infrastructure=infrastructure,
         providers=providers,

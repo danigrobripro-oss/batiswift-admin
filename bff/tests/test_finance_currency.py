@@ -3,7 +3,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 from app.api.providers import _financial_entry_summary
-from app.finance import _amounts
+from app.finance import _amounts, _amounts_by_currency
 from app.finance_adapters.clevercloud import _upsert as _upsert_clevercloud
 from app.finance_adapters.mistral import sync_mistral
 from app.finance_adapters.stripe import _upsert as _upsert_stripe
@@ -56,6 +56,31 @@ def test_finance_does_not_add_mixed_or_non_eur_currencies() -> None:
 
     assert result["turnover"] == (None, "currency_unavailable")
     assert result["balance_available"] == (None, "currency_unavailable")
+
+
+def test_stripe_amounts_are_reported_separately_by_currency() -> None:
+    result = _amounts_by_currency(
+        {
+            "connection": "configured",
+            "payments": [
+                {"status": "succeeded", "amount": 1000, "currency": "eur"},
+                {"status": "succeeded", "amount": 2500, "currency": "usd"},
+            ],
+            "refunds": [{"amount": 500, "currency": "usd"}],
+            "fees": [{"fee": 100, "currency": "eur"}],
+            "balance": {
+                "available": [
+                    {"amount": 3000, "currency": "eur"},
+                    {"amount": 4000, "currency": "usd"},
+                ]
+            },
+        }
+    )
+
+    assert result == {
+        "EUR": {"turnover": 10.0, "fees": 1.0, "balance_available": 30.0},
+        "USD": {"turnover": 25.0, "refunds": 5.0, "balance_available": 40.0},
+    }
 
 
 def test_manual_entry_summary_keeps_each_currency_separate() -> None:

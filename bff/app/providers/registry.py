@@ -130,7 +130,7 @@ PROVIDER_CATALOG: list[ProviderEntry] = [
             "Traitement des paiements et abonnements de l'application commerciale BâtiSwift."
         ),
         console_url="https://dashboard.stripe.com/",
-        required_env=["STRIPE_SECRET_KEY"],
+        required_env=["AGENT_BTP_API_URL", "AGENT_BTP_API_KEY"],
         api_endpoint="/api/providers/stripe",
         finance_sync_endpoint="/api/finance/sync/stripe",
         features_provided=["payments", "subscriptions", "invoices", "refunds"],
@@ -314,7 +314,6 @@ def build_catalog_response(settings: object) -> list[dict]:
     _check = [
         ("CLEVERCLOUD_API_TOKEN", getattr(settings, "clevercloud_api_token", None)),
         ("CLEVERCLOUD_API_BASE", getattr(settings, "clevercloud_api_base", None)),
-        ("STRIPE_SECRET_KEY", getattr(settings, "stripe_secret_key", None)),
         ("MISTRAL_API_KEY", getattr(settings, "mistral_api_key", None)),
         ("MISTRAL_ADMIN_API_KEY", getattr(settings, "mistral_admin_api_key", None)),
         ("AGENT_BTP_API_URL", getattr(settings, "agent_btp_api_url", None)),
